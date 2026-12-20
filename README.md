@@ -82,3 +82,17 @@ docs/           architecture and screenshots
 ```
 
 See [Architecture](docs/ARCHITECTURE.md) for data flow, invariants and packaging details.
+
+## Android native edition
+
+The Android application is in [`android/`](android/) and uses Kotlin, Jetpack Compose, Material 3, AndroidX, Room and Gradle Kotlin DSL. It is fully offline and maintains the desktop-compatible catalogue, member, circulation, settings and audit data model. JSON backups are documented in [DATA_COMPATIBILITY.md](docs/DATA_COMPATIBILITY.md).
+
+Build locally with JDK 17 and Android SDK 35:
+
+```sh
+./gradlew :android:assembleDebug
+./gradlew :android:bundleDebug
+./gradlew :android:testDebugUnitTest :android:lintDebug
+```
+
+The generated debug APK is `android/build/outputs/apk/debug/app-debug.apk`; the debug AAB is `android/build/outputs/bundle/debug/app-debug.aab`.

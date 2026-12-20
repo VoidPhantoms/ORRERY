@@ -6,9 +6,15 @@ on:
     tags: ["v*"]
     paths:
       - "**/*.java"
+      - "**/*.kt"
+      - "**/*.xml"
       - "**/*.sql"
       - "**/*.css"
       - "**/*.yml"
+      - "**/*.kts"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - "pom.xml"
       - "README.md"
       - "docs/**"
@@ -16,9 +22,15 @@ on:
     branches: [main]
     paths:
       - "**/*.java"
+      - "**/*.kt"
+      - "**/*.xml"
       - "**/*.sql"
       - "**/*.css"
       - "**/*.yml"
+      - "**/*.kts"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - "pom.xml"
       - "README.md"
       - "docs/**"
@@ -102,10 +114,102 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  android:
+    name: Android · APK and AAB
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Validate Android project
+        run: ./gradlew --no-daemon --stacktrace :android:projects
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon --stacktrace :android:testDebugUnitTest
+
+      - name: Run Android lint
+        run: ./gradlew --no-daemon --stacktrace :android:lintDebug
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon --stacktrace :android:assembleDebug :android:bundleDebug
+
+      - name: Build signed release APK and AAB
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ORRERY_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ORRERY_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ORRERY_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ORRERY_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/orrery-release.jks"
+            ./gradlew --no-daemon --stacktrace \
+              -PorreryReleaseStoreFile="$RUNNER_TEMP/orrery-release.jks" \
+              -PorreryReleaseStorePassword="$STORE_PASSWORD" \
+              -PorreryReleaseKeyAlias="$KEY_ALIAS" \
+              -PorreryReleaseKeyPassword="$KEY_PASSWORD" \
+              :android:assembleRelease :android:bundleRelease
+          else
+            echo "Release signing credentials are not configured; retaining the installable debug APK."
+          fi
+
+      - name: Prepare versioned Android outputs
+        shell: bash
+        run: |
+          mkdir -p android-dist
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then APP_VERSION="1.0.0"; fi
+          APK_DIR="android/build/outputs/apk/debug"
+          if [[ ! -d "$APK_DIR" ]]; then
+            echo "::error::Debug APK output directory not found: $APK_DIR"
+            exit 1
+          fi
+          mapfile -t DEBUG_APKS < <(find "$APK_DIR" -type f -name '*.apk' -print | sort)
+          if (( ${#DEBUG_APKS[@]} != 1 )); then
+            echo "::error::Expected exactly one debug APK under $APK_DIR; found ${#DEBUG_APKS[@]}."
+            if (( ${#DEBUG_APKS[@]} > 0 )); then
+              printf '  %s\n' "${DEBUG_APKS[@]}"
+            fi
+            exit 1
+          fi
+          cp "${DEBUG_APKS[0]}" android-dist/ORRERY-debug.apk
+          cp "${DEBUG_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.apk"
+          cp android/build/outputs/bundle/debug/app-debug.aab android-dist/ORRERY-Android-v${APP_VERSION}.aab 2>/dev/null || true
+          if [[ -f android/build/outputs/apk/release/app-release.apk ]]; then
+            cp android/build/outputs/apk/release/app-release.apk android-dist/ORRERY-Android-v${APP_VERSION}-release.apk
+          fi
+          if [[ -f android/build/outputs/bundle/release/app-release.aab ]]; then
+            cp android/build/outputs/bundle/release/app-release.aab android-dist/ORRERY-Android-v${APP_VERSION}.aab
+          fi
+
+      - name: Upload Android distributions
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-distributions
+          path: android-dist/*
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    needs: [package, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -113,7 +217,7 @@ jobs:
       - name: Download platform packages
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          pattern: native-*
+          pattern: "*"
           path: release-assets
           merge-multiple: true
 
