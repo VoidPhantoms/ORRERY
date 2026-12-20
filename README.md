@@ -1,0 +1,84 @@
+# ORRERY
+
+**ORRERY** is an offline-first desktop library system built with Java 21, JavaFX and SQLite. Catalogue, member, circulation and report data stay on the local device; the application does not require an account, API key, server or network connection at runtime.
+
+![ORRERY dashboard](docs/images/orrery-dashboard.png)
+
+The catalogue view:
+
+![ORRERY catalogue](docs/images/orrery-catalogue.png)
+
+## What it does
+
+- **Observatory:** live inventory, available copies, active borrowers, overdue loans, accrued/unpaid fines, 14-day circulation activity and popular titles.
+- **Catalogue:** ISBN-10/13 validation, duplicate protection, copy counts, local cover paths, combined search, category filters, sorting, archive/restore and safe deletion.
+- **Members:** unique member IDs, profile management, active/inactive status, search and loan history.
+- **Circulation:** issue, renew and return; configurable due dates; daily INR fines; partial/final fine payments; and transaction history.
+- **Reports:** inventory, borrowing, overdue, fine, member-activity and audit reports; UTF-8 CSV export and printing.
+- **System:** configurable circulation policy and theme, SQLite backup/restore with integrity checks, and local audit history.
+
+Loan defaults are 14 days, ₹5 per overdue day and one renewal. Change them in **System**. Fines are calculated per calendar day after the due date; returning on the due date incurs no fine.
+For a guided preview, **System → Load demonstration data** adds a small sample collection and circulation history to an otherwise empty library. It is an explicit action and cannot be loaded over existing records.
+
+## Run from source
+
+Install a JDK 21 and Maven 3.9 or newer, then:
+
+```sh
+mvn test
+mvn javafx:run
+```
+
+Build the executable application jar with:
+
+```sh
+mvn package
+java -jar target/orrery-1.0.0.jar
+```
+
+The app creates its database on first launch. Set `-Dorrery.home=/path/to/data` to choose another data directory; by default it uses `~/.orrery/orrery.db` (or the equivalent home directory on Windows/macOS). Book-cover images are referenced by local file path.
+
+## Desktop controls
+
+- `Ctrl+K` / `⌘K`: command palette with local book/member search and navigation.
+- `Ctrl+N`: add a catalogue title or member from the corresponding screen; otherwise opens Circulation.
+- `Esc`: collapse/expand the navigation rail.
+- Tables and the window resize with the available desktop space. Use the **System** screen to switch between dark and light appearance.
+
+## Build and installation
+
+`jpackage` builds a self-contained native package on the matching operating-system runner:
+
+| Platform | Package |
+| --- | --- |
+| Linux | `.deb` |
+| Windows | `.msi` |
+| macOS | `.dmg` |
+
+The GitHub Actions workflow runs tests, packages the native app, and uploads each platform artifact on relevant pushes and pull requests. Push a version tag such as `v1.0.0` to attach all three packages to a GitHub Release. The current packages are not code-signed or notarized; macOS may display its standard first-launch Gatekeeper confirmation.
+
+The platform packages include a Java runtime. From a checkout, use `mvn verify` to run tests and build. To package locally, run Maven on the target operating system and use `jpackage` with the shaded jar in `target/`.
+
+## Data safety
+
+The SQLite database is local. Critical circulation and settings changes use database transactions and foreign-key constraints. Books or members with circulation history cannot be permanently removed; archive them instead. **System → Create backup** produces a consistent SQLite snapshot. Restore first validates the selected database and replaces the current file only after validation.
+
+Database migrations live in `src/main/resources/db/migration`. Application services own validation and business rules; repository code owns prepared SQL and transaction boundaries. UI operations that access the database run on a dedicated worker thread.
+
+## Project map
+
+```text
+src/main/java/io/orrery/
+  db/          SQLite connection, schema initialization and prepared repositories
+  domain/      Library records and command inputs
+  service/     Validation, circulation rules and CSV export
+  ui/          JavaFX application, navigation and views
+src/main/resources/
+  db/migration/
+  io/orrery/ui/orrery.css
+src/test/java/  service and database integration tests
+docs/           architecture and screenshots
+.github/workflows/build-and-release.yml
+```
+
+See [Architecture](docs/ARCHITECTURE.md) for data flow, invariants and packaging details.
