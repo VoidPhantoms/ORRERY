@@ -21,11 +21,11 @@ internal object LibraryValidation {
             }
             else -> false
         }
+    }
 
-        fun finePaise(dueOn: LocalDate, returnedOn: LocalDate, dailyFinePaise: Long): Long {
-            require(dailyFinePaise >= 0) { "Daily fine cannot be negative" }
-            val overdueDays = maxOf(0L, ChronoUnit.DAYS.between(dueOn, returnedOn))
-            return Math.multiplyExact(overdueDays, dailyFinePaise)
-        }
+    fun finePaise(dueOn: LocalDate, returnedOn: LocalDate, dailyFinePaise: Long): Long {
+        require(dailyFinePaise >= 0) { "Daily fine cannot be negative" }
+        val overdueDays = maxOf(0L, ChronoUnit.DAYS.between(dueOn, returnedOn))
+        return Math.multiplyExact(overdueDays, dailyFinePaise)
     }
 }

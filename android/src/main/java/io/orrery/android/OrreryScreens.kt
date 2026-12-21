@@ -68,7 +68,7 @@ fun BooksScreen(vm: OrreryViewModel) {
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(books) { book ->
-                Card(Modifier.fillMaxWidth(), onClick = { dialog = book }) {
+                Card(onClick = { dialog = book }, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) { Text(book.title, fontWeight = FontWeight.Bold); Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall) }
                         Text("${book.availableCopies}/${book.totalCopies}")
