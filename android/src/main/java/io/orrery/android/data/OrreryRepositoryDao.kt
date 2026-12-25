@@ -49,7 +49,7 @@ interface OrreryRepositoryDao {
         ORDER BY l.issued_on DESC,l.id DESC""")
     fun loans(filter: String, query: String, today: String): Flow<List<LoanRow>>
     @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,
-        l.student_name_snapshot AS memberName,l.class_snapshot AS className,l.section_snapshot AS section,
+        l.student_name_snapshot AS memberName,m.member_code AS memberCode,l.class_snapshot AS className,l.section_snapshot AS section,
         l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
         l.fine_paise-COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,l.renewals
         FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
