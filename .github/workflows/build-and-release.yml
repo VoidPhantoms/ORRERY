@@ -161,6 +161,45 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Create native desktop app bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app-image dist-app-image
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.png"
+          elif [[ "$RUNNER_OS" == "Windows" ]]; then
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.ico"
+          else
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.icns"
+          fi
+          jpackage --input package-input --dest app-image --name ORRERY \
+            --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryApp \
+            --app-version "$APP_VERSION" --vendor "VoidPhantoms" \
+            --description "Offline-first desktop library management" \
+            --icon "$APP_ICON" --type app-image
+
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            test -x app-image/ORRERY/bin/ORRERY
+            tar -czf "dist-app-image/ORRERY-v$APP_VERSION-linux-app-bundle.tar.gz" -C app-image ORRERY
+          elif [[ "$RUNNER_OS" == "Windows" ]]; then
+            test -f app-image/ORRERY/ORRERY.exe
+            tar -czf "dist-app-image/ORRERY-v$APP_VERSION-windows-app-bundle.tar.gz" -C app-image ORRERY
+          else
+            test -f app-image/ORRERY.app/Contents/MacOS/ORRERY
+            tar -czf "dist-app-image/ORRERY-v$APP_VERSION-macos-app-bundle.tar.gz" -C app-image ORRERY.app
+          fi
+          tar -tzf dist-app-image/*.tar.gz >/dev/null
+
+      - name: Upload desktop app bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: desktop-app-bundle-${{ matrix.id }}
+          path: dist-app-image/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
   android:
     name: Android · APK and AAB
     runs-on: ubuntu-24.04
@@ -331,23 +370,126 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  distributions:
+    name: Assemble complete CI distributions
+    needs: [package, android]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Android distributions
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: android-distributions
+          path: incoming/android-distributions
+
+      - name: Download Linux installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-linux
+          path: incoming/native-linux
+
+      - name: Download Windows installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-windows
+          path: incoming/native-windows
+
+      - name: Download macOS installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-macos
+          path: incoming/native-macos
+
+      - name: Download Linux app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: desktop-app-bundle-linux
+          path: incoming/desktop-app-bundle-linux
+
+      - name: Download Windows app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: desktop-app-bundle-windows
+          path: incoming/desktop-app-bundle-windows
+
+      - name: Download macOS app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: desktop-app-bundle-macos
+          path: incoming/desktop-app-bundle-macos
+
+      - name: Assemble and verify distribution archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            APP_VERSION="1.0.0"
+          fi
+          bash .github/scripts/assemble-distributions.sh incoming "$APP_VERSION" "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/ORRERY-CI-Distributions-v$APP_VERSION.zip" .
+
+      - name: Upload complete CI distributions
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: orrery-complete-ci-distributions
+          path: ORRERY-CI-Distributions-v*.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
   release:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [package, android]
+    needs: [package, android, distributions]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - name: Download platform packages
+      - name: Download complete CI distribution bundle
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          pattern: "*"
-          path: release-assets
-          merge-multiple: true
+          name: orrery-complete-ci-distributions
+          path: release-assets/bundle
+
+      - name: Download Android installable distributions
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: android-distributions
+          path: release-assets/android
+
+      - name: Download Linux installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-linux
+          path: release-assets/desktop/linux
+
+      - name: Download Windows installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-windows
+          path: release-assets/desktop/windows
+
+      - name: Download macOS installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-macos
+          path: release-assets/desktop/macos
 
       - name: Attach packages to release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --generate-notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t RELEASE_ASSETS < <(
+            find release-assets -type f \( \
+              -name '*.zip' -o -name '*.apk' -o -name '*.aab' -o \
+              -name '*.deb' -o -name '*.msi' -o -name '*.dmg' \
+            \) -print | sort
+          )
+          if (( ${#RELEASE_ASSETS[@]} == 0 )); then
+            echo "::error::No CI distributions were found for the GitHub release."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "${RELEASE_ASSETS[@]}" --generate-notes
