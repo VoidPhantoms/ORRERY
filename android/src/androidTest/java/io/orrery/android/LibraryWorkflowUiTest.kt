@@ -196,14 +196,28 @@ class LibraryWorkflowUiTest {
     }
 
     private fun waitForText(value: String, substring: Boolean = false) {
-        compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: Exception) {
+            throw IllegalStateException(
+                "Timed out waiting for UI text '$value' (substring=$substring).",
+                failure
+            )
         }
     }
 
     private fun waitForContentDescription(value: String) {
-        compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithContentDescription(value).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(timeoutMillis = 15_000) {
+                compose.onAllNodesWithContentDescription(value).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: Exception) {
+            throw IllegalStateException(
+                "Timed out waiting for content description '$value'.",
+                failure
+            )
         }
     }
 }
