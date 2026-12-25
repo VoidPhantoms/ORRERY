@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,7 +69,7 @@ fun DashboardScreen(vm: OrreryViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard("Titles", stats?.titleCount?.toString() ?: "—", Modifier.weight(1f))
-                StatCard("Available", stats?.availableCopies?.toString() ?: "—", Modifier.weight(1f))
+                StatCard("Available", stats?.availableCopies?.toString() ?: "—", Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
             }
         }
         item {
@@ -85,15 +86,15 @@ fun DashboardScreen(vm: OrreryViewModel) {
         }
         item {
             if ((stats?.overdueLoans ?: 0) > 0 || (stats?.dueSoonLoans ?: 0) > 0) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Circulation needs attention", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text("Circulation needs attention", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         Text(
                             listOfNotNull(
                                 stats?.overdueLoans?.takeIf { it > 0 }?.let { "$it overdue" },
                                 stats?.dueSoonLoans?.takeIf { it > 0 }?.let { "$it due within 3 days" }
                             ).joinToString(" · "),
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
@@ -106,7 +107,8 @@ fun DashboardScreen(vm: OrreryViewModel) {
 @Composable
 private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
     val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val returnColor = MaterialTheme.colorScheme.tertiary
+    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
     val reveal by animateFloatAsState(
@@ -131,7 +133,7 @@ private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
                 for (line in 0..3) {
                     val y = inset + chartHeight * line / 3f
                     drawLine(
-                        color = secondary.copy(alpha = 0.18f),
+                        color = gridColor.copy(alpha = 0.18f),
                         start = Offset(inset, y),
                         end = Offset(inset + chartWidth, y),
                         strokeWidth = 1.dp.toPx()
@@ -147,7 +149,7 @@ private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
                     return path
                 }
                 if (issues.isNotEmpty()) drawPath(pathFor(issues), primary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-                if (returns.isNotEmpty()) drawPath(pathFor(returns), secondary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                if (returns.isNotEmpty()) drawPath(pathFor(returns), returnColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,7 +157,7 @@ private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
                     Text("Issues", style = MaterialTheme.typography.labelMedium)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("●", color = secondary)
+                    Text("●", color = returnColor)
                     Text("Returns", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -166,9 +168,9 @@ private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
     }
 }
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier, valueColor: androidx.compose.ui.graphics.Color? = null) {
     Card(modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp)) { Text(label, style = MaterialTheme.typography.labelLarge); Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        Column(Modifier.padding(16.dp)) { Text(label, style = MaterialTheme.typography.labelLarge); Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = valueColor ?: MaterialTheme.colorScheme.onSurface) }
     }
 }
 
@@ -193,7 +195,7 @@ fun BooksScreen(vm: OrreryViewModel) {
                         Column(Modifier.weight(1f).clickable { dialog = book }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(book.title, fontWeight = FontWeight.Bold)
                             Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall)
-                            Text("${book.availableCopies}/${book.totalCopies} copies available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${book.availableCopies}/${book.totalCopies} copies available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                             if (book.archived) Text("Archived · unavailable for new issues", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -256,7 +258,7 @@ fun MembersScreen(vm: OrreryViewModel) {
                         Column(Modifier.weight(1f).clickable { editing = member }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(member.fullName, fontWeight = FontWeight.Bold)
                             Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall)
+                            Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                             if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                             Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
