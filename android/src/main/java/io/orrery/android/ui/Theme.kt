@@ -5,7 +5,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val Canvas = Color(0xFF111113)
 private val SurfaceLow = Color(0xFF18181B)
@@ -79,9 +83,52 @@ fun OrreryTheme(theme: String = "system", accent: String = "crimson", content: @
             onError = Color.White
         )
     }
+    val baseType = Typography()
+    val typography = Typography(
+        displayLarge = baseType.displayLarge.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 36.sp, lineHeight = 44.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp
+        ),
+        displayMedium = baseType.displayMedium.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 28.sp, lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp
+        ),
+        headlineLarge = baseType.headlineLarge.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 24.sp, lineHeight = 32.sp,
+            fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp
+        ),
+        headlineMedium = baseType.headlineMedium.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 18.sp, lineHeight = 26.sp,
+            fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp
+        ),
+        titleSmall = baseType.titleSmall.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold
+        ),
+        bodyMedium = baseType.bodyMedium.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp,
+            fontWeight = FontWeight.Normal
+        ),
+        bodySmall = baseType.bodySmall.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 16.sp,
+            letterSpacing = 0.1.sp
+        ),
+        labelLarge = baseType.labelLarge.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 18.sp,
+            fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp
+        ),
+        labelMedium = baseType.labelMedium.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp
+        ),
+        labelSmall = baseType.labelSmall.copy(
+            fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp
+        )
+    )
     MaterialTheme(
         colorScheme = scheme,
-        typography = Typography(),
+        typography = typography,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(8.dp),
             small = RoundedCornerShape(8.dp),
