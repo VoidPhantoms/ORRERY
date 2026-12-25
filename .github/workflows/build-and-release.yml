@@ -270,12 +270,30 @@ jobs:
           fi
           cp "${DEBUG_APKS[0]}" android-dist/ORRERY-debug.apk
           cp "${DEBUG_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.apk"
-          cp android/build/outputs/bundle/debug/app-debug.aab android-dist/ORRERY-Android-v${APP_VERSION}.aab 2>/dev/null || true
-          if [[ -f android/build/outputs/apk/release/app-release.apk ]]; then
-            cp android/build/outputs/apk/release/app-release.apk android-dist/ORRERY-Android-v${APP_VERSION}-release.apk
+
+          DEBUG_AAB_DIR="android/build/outputs/bundle/debug"
+          mapfile -t DEBUG_AABS < <(find "$DEBUG_AAB_DIR" -type f -name '*.aab' -print | sort)
+          if (( ${#DEBUG_AABS[@]} != 1 )); then
+            echo "::error::Expected exactly one debug Android App Bundle under $DEBUG_AAB_DIR; found ${#DEBUG_AABS[@]}."
+            printf '  %s\\n' "${DEBUG_AABS[@]}"
+            exit 1
           fi
-          if [[ -f android/build/outputs/bundle/release/app-release.aab ]]; then
-            cp android/build/outputs/bundle/release/app-release.aab android-dist/ORRERY-Android-v${APP_VERSION}.aab
+          cp "${DEBUG_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.aab"
+
+          RELEASE_APK_DIR="android/build/outputs/apk/release"
+          if [[ -d "$RELEASE_APK_DIR" ]]; then
+            mapfile -t RELEASE_APKS < <(find "$RELEASE_APK_DIR" -type f -name '*.apk' -print | sort)
+            if (( ${#RELEASE_APKS[@]} > 0 )); then
+              cp "${RELEASE_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-release.apk"
+            fi
+          fi
+
+          RELEASE_AAB_DIR="android/build/outputs/bundle/release"
+          if [[ -d "$RELEASE_AAB_DIR" ]]; then
+            mapfile -t RELEASE_AABS < <(find "$RELEASE_AAB_DIR" -type f -name '*.aab' -print | sort)
+            if (( ${#RELEASE_AABS[@]} > 0 )); then
+              cp "${RELEASE_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.aab"
+            fi
           fi
 
       - name: Upload Android distributions

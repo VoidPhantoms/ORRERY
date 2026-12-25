@@ -102,4 +102,4 @@ Build locally with JDK 17 and Android SDK 35:
 ./gradlew :android:testDebugUnitTest :android:lintDebug
 ```
 
-The generated debug APK is `android/build/outputs/apk/debug/app-debug.apk`; the debug AAB is `android/build/outputs/bundle/debug/app-debug.aab`.
+The Android CI artifact contains `ORRERY-Android-v1.0.0.apk` (installable debug APK), `ORRERY-debug.apk` (same APK with a shorter name), and `ORRERY-Android-v1.0.0.aab` (debug App Bundle). Gradle's module output filenames can vary, so the workflow discovers the generated APK/AAB instead of assuming a fixed filename. A signed release APK/AAB is emitted only when the repository's release-keystore secrets are configured.
