@@ -223,6 +223,7 @@ jobs:
             echo "Running tablet-width Android workflow (1280 x 800 dp)"
             adb shell wm size 1280x800
             adb shell wm density 160
+            adb shell pm clear io.orrery.android.debug
             bash .github/scripts/gradle-retry.sh --rerun-tasks :android:connectedDebugAndroidTest
             adb shell wm size reset
             adb shell wm density reset
