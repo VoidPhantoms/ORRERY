@@ -33,6 +33,7 @@ data class LoanRow(
     val memberId: Long,
     val bookTitle: String,
     val memberName: String,
+    val memberCode: String,
     val className: String,
     val section: String,
     val issuedOn: String,

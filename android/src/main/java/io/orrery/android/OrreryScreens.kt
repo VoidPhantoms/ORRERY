@@ -414,7 +414,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
         Button(onClick = {
             val rows = buildList {
                 add(listOf("Book", "Student", "Class", "Section", "Student ID", "Issued", "Due", "Returned"))
-                loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberId.toString(), loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
+                loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberCode, loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
             }
             shareCsv("orrery-circulation.csv", rows)
         }) { Text("Export circulation CSV") }
