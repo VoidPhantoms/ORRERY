@@ -95,13 +95,8 @@ jobs:
             DATA="$OUTPUT/$SLUG/data"
             SCREENSHOT="$OUTPUT/$SLUG/$SLUG.png"
             mkdir -p "$DATA" "$(dirname "$SCREENSHOT")"
-            xvfb-run -a timeout 60s java -Dprism.order=sw \
-              -Dorrery.home="$DATA" \
-              -Dorrery.demo=true \
-              -Dorrery.screenshot.page="$PAGE" \
-              -Dorrery.screenshot.path="$SCREENSHOT" \
-              -Dorrery.screenshot.exit=true \
-              -jar target/orrery-1.0.0.jar
+            export JAVA_TOOL_OPTIONS="-Dprism.order=sw -Dorrery.home=$DATA -Dorrery.demo=true -Dorrery.screenshot.page=$PAGE -Dorrery.screenshot.path=$SCREENSHOT -Dorrery.screenshot.exit=true"
+            xvfb-run -a timeout 60s mvn --batch-mode --no-transfer-progress javafx:run
             test -s "$SCREENSHOT" || { echo "Missing desktop screenshot for $PAGE"; exit 1; }
             echo "Desktop screen rendered: $PAGE"
           done
@@ -111,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: desktop-screen-smoke
-          path: "$RUNNER_TEMP/orrery-desktop-smoke/"
+          path: ${{ runner.temp }}/orrery-desktop-smoke/
           if-no-files-found: ignore
           retention-days: 7
 
