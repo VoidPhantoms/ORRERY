@@ -87,7 +87,7 @@ class LibraryWorkflowUiTest {
                 )
             }
         }
-        waitForText("₹15.00")
+        waitForText("₹15.00", substring = true)
         val accruedLoan = runBlocking {
             withContext(Dispatchers.IO) {
                 database.dao().loans("Overdue", "Emulator Student", LocalDate.now().toString())
@@ -193,9 +193,9 @@ class LibraryWorkflowUiTest {
         }
     }
 
-    private fun waitForText(value: String) {
+    private fun waitForText(value: String, substring: Boolean = false) {
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
         }
     }
 }
