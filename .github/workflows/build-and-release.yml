@@ -79,10 +79,41 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot
+          sudo apt-get install -y fakeroot xvfb xauth
 
       - name: Test and build
         run: mvn --batch-mode --no-transfer-progress verify
+
+      - name: Smoke-test all desktop screens under a virtual display
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$RUNNER_TEMP/orrery-desktop-smoke"
+          for PAGE in "Observatory" "Catalogue" "Students" "Circulation" "Reports" "System"; do
+            SLUG="${PAGE// /-}"
+            DATA="$OUTPUT/$SLUG/data"
+            SCREENSHOT="$OUTPUT/$SLUG/$SLUG.png"
+            mkdir -p "$DATA" "$(dirname "$SCREENSHOT")"
+            xvfb-run -a timeout 60s java -Dprism.order=sw \
+              -Dorrery.home="$DATA" \
+              -Dorrery.demo=true \
+              -Dorrery.screenshot.page="$PAGE" \
+              -Dorrery.screenshot.path="$SCREENSHOT" \
+              -Dorrery.screenshot.exit=true \
+              -jar target/orrery-1.0.0.jar
+            test -s "$SCREENSHOT" || { echo "Missing desktop screenshot for $PAGE"; exit 1; }
+            echo "Desktop screen rendered: $PAGE"
+          done
+
+      - name: Upload desktop smoke screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: desktop-screen-smoke
+          path: "$RUNNER_TEMP/orrery-desktop-smoke/"
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Generate platform app icons from the ORRERY logo
         shell: bash
@@ -172,6 +203,28 @@ jobs:
       - name: Build debug APK
         shell: bash
         run: bash .github/scripts/gradle-retry.sh :android:assembleDebug :android:bundleDebug
+
+      - name: Run Android UI workflow on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          disable-spellchecker: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/gradle-retry.sh :android:connectedDebugAndroidTest
+
+      - name: Upload Android instrumentation results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-instrumentation-results
+          path: |
+            android/build/reports/androidTests/connected/
+            android/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build signed release APK and AAB
         shell: bash
