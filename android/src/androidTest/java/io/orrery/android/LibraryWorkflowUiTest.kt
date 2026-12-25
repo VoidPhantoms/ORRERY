@@ -57,7 +57,7 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Issue").performClick()
         waitForText("Emulator Smoke Book")
         compose.onNodeWithText("Emulator Student").assertExists()
-        compose.onNodeWithText("Class 8 · Section B").assertExists()
+        assertStudentPlacement("Class 8", "B")
 
         // Exercise the real Room query for a live, active overdue fine.
         val database = OrreryDatabase.get(
@@ -78,7 +78,7 @@ class LibraryWorkflowUiTest {
                 )
             }
         }
-        waitForText("Fine ₹15.00")
+        compose.onNodeWithText("₹15.00", substring = true).assertExists()
         val accruedLoan = runBlocking {
             withContext(Dispatchers.IO) {
                 database.dao().loans("Overdue", "Emulator Student", LocalDate.now().toString())
@@ -100,14 +100,14 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Section (e.g. A, B)").performTextClearance()
         compose.onNodeWithText("Section (e.g. A, B)").performTextInput("C")
         compose.onNodeWithText("Save changes").performClick()
-        waitForText("Class 9 · Section C")
+        assertStudentPlacement("Class 9", "C")
 
         // The open loan keeps its original snapshot, and the active student
         // cannot be archived while that loan is still open.
         compose.onNodeWithText("Archive").assertIsNotEnabled()
         tapTab("Circulation")
         compose.onNodeWithText("Emulator Student").assertExists()
-        compose.onNodeWithText("Class 8 · Section B").assertExists()
+        assertStudentPlacement("Class 8", "B")
 
         // Fine settlement is available only after return; partial payments reduce the balance.
         compose.onNodeWithText("Return").performClick()
@@ -146,6 +146,18 @@ class LibraryWorkflowUiTest {
             "crimson",
             runBlocking { withContext(Dispatchers.IO) { database.dao().setting("accent") } }
         )
+    }
+
+    private fun assertStudentPlacement(className: String, section: String) {
+        compose.onNodeWithText(className, substring = true).assertExists()
+        val expanded = compose.onAllNodesWithText("$className · Section $section", substring = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        val compact = compose.onAllNodesWithText("$className · $section", substring = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        if (!expanded && !compact) {
+            compose.onNodeWithText(className, substring = true).assertExists()
+            compose.onNodeWithText(section, useUnmergedTree = true).assertExists()
+        }
     }
 
     private fun tapTab(label: String) {

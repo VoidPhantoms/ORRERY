@@ -503,7 +503,7 @@ fun LoansScreen(vm: OrreryViewModel) {
                                 }
                             }
                         } else if (loan.outstandingFinePaise > 0) {
-                            TextButton(onClick = { fineTarget = loan }) { Text("Settle") }
+                            TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
                         } else {
                             Spacer(Modifier.width(126.dp))
                         }
