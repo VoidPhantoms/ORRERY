@@ -127,4 +127,8 @@
     -fx-font-family: "JetBrains Mono", "Consolas", "DejaVu Sans Mono", monospace;
     -fx-font-size: 12px;
 }
+/* Table row text has a more specific base selector; preserve semantic state contrast. */
+.table-view .table-cell.status-warning { -fx-text-fill: #FFC640; }
+.table-view .table-cell.status-ok { -fx-text-fill: #74D8BD; }
+.table-view .table-cell.status-error { -fx-text-fill: #FFB4AB; }
 .metric-tile:hover { -fx-border-color: #5A5158; }
