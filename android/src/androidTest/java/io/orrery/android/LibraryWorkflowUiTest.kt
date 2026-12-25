@@ -198,7 +198,7 @@ class LibraryWorkflowUiTest {
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
             }
-        } catch (failure: AssertionError) {
+        } catch (failure: Throwable) {
             val semantics = runCatching {
                 compose.onRoot(useUnmergedTree = true).printToString()
             }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
@@ -214,7 +214,7 @@ class LibraryWorkflowUiTest {
             compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithContentDescription(value).fetchSemanticsNodes().isNotEmpty()
             }
-        } catch (failure: AssertionError) {
+        } catch (failure: Throwable) {
             val semantics = runCatching {
                 compose.onRoot(useUnmergedTree = true).printToString()
             }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
