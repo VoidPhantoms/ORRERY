@@ -436,21 +436,46 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Delete obsolete diagnostics and duplicate app bundles
+      - name: Keep only the current-main Windows installer
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          artifact_ids="$(gh api --paginate --jq '.artifacts[]
-            | select(.name == "android-instrumentation-results"
-              or (.name | startswith("desktop-app-bundle-")))
-            | .id' "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100")"
+
+          # An older queued run must never prune artifacts produced by a newer main commit.
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')"
+          if [[ "$GITHUB_SHA" != "$main_sha" ]]; then
+            echo "::notice::Skipping artifact pruning from stale run $GITHUB_SHA; current main is $main_sha."
+            exit 0
+          fi
+          export MAIN_SHA="$main_sha"
+
+          artifact_endpoint="repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100"
+          current_windows_ids="$(gh api --paginate --jq '.artifacts[]
+            | select(.name == "native-windows" and .workflow_run.head_sha == env.MAIN_SHA)
+            | .id' "$artifact_endpoint")"
+
+          if [[ -z "$current_windows_ids" ]]; then
+            echo "::warning::No native Windows installer is attached to current main ($main_sha); preserving all existing Windows installers."
+            artifact_ids="$(gh api --paginate --jq '.artifacts[]
+              | select(.name == "android-instrumentation-results"
+                or (.name | startswith("desktop-app-bundle-")))
+              | .id' "$artifact_endpoint")"
+          else
+            echo "Verified current-main Windows artifact IDs: $(tr '\n' ' ' <<< "$current_windows_ids")"
+            artifact_ids="$(gh api --paginate --jq '.artifacts[]
+              | select(.name == "android-instrumentation-results"
+                or (.name | startswith("desktop-app-bundle-"))
+                or (.name == "native-windows" and .workflow_run.head_sha != env.MAIN_SHA))
+              | .id' "$artifact_endpoint")"
+          fi
+
           removed=0
           while IFS= read -r artifact_id; do
             [[ -n "$artifact_id" ]] || continue
             if response="$(gh api --silent --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}" 2>&1)"; then
-              echo "Removed obsolete artifact: ${artifact_id}"
+              echo "Removed superseded or obsolete artifact: ${artifact_id}"
               removed=$((removed + 1))
             elif [[ "$response" == *"404"* || "$response" == *"Not Found"* ]]; then
               echo "Artifact already removed by an overlapping cleanup: ${artifact_id}"
@@ -459,7 +484,8 @@ jobs:
               exit 1
             fi
           done <<< "$artifact_ids"
-          echo "::notice::Removed ${removed} redundant artifact(s); native installers and Android APK artifacts were preserved."
+
+          echo "::notice::Removed $removed obsolete artifacts. Preserved the Windows installer built from current main ($main_sha), plus Linux/macOS installers and Android APKs."
 
   release:
     name: Publish GitHub release
