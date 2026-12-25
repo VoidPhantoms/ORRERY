@@ -87,7 +87,7 @@ class LibraryWorkflowUiTest {
                 )
             }
         }
-        compose.onNodeWithText("₹15.00", substring = true).assertExists()
+        waitForText("₹15.00")
         val accruedLoan = runBlocking {
             withContext(Dispatchers.IO) {
                 database.dao().loans("Overdue", "Emulator Student", LocalDate.now().toString())
