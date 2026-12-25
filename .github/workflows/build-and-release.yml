@@ -423,6 +423,34 @@ jobs:
           retention-days: 30
           compression-level: 0
 
+  prune-redundant-artifacts:
+    name: Remove redundant CI artifacts
+    if: always()
+    needs: [package, android, distributions]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Delete obsolete diagnostics and duplicate app bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          removed=0
+          while IFS= read -r artifact_id; do
+            [[ -n "$artifact_id" ]] || continue
+            gh api --silent --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+            echo "Removed obsolete artifact: ${artifact_id}"
+            removed=$((removed + 1))
+          done < <(
+            gh api --paginate --jq '.artifacts[]
+              | select(.name == "android-instrumentation-results"
+                or (.name | startswith("desktop-app-bundle-")))
+              | .id' "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100"
+          )
+          echo "::notice::Removed ${removed} redundant artifact(s); native installers and Android APK artifacts were preserved."
+
   release:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
