@@ -256,15 +256,17 @@ jobs:
               -PorreryReleaseKeyPassword="$KEY_PASSWORD" \
               :android:assembleRelease :android:bundleRelease
           else
-            echo "Release signing credentials are not configured; retaining the installable debug APK."
+            echo "Release signing credentials are not configured; only debug distributions will be produced."
           fi
 
       - name: Prepare versioned Android outputs
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p android-dist
           APP_VERSION="${GITHUB_REF_NAME#v}"
           if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then APP_VERSION="1.0.0"; fi
+
           APK_DIR="android/build/outputs/apk/debug"
           if [[ ! -d "$APK_DIR" ]]; then
             echo "::error::Debug APK output directory not found: $APK_DIR"
@@ -273,37 +275,52 @@ jobs:
           mapfile -t DEBUG_APKS < <(find "$APK_DIR" -type f -name '*.apk' -print | sort)
           if (( ${#DEBUG_APKS[@]} != 1 )); then
             echo "::error::Expected exactly one debug APK under $APK_DIR; found ${#DEBUG_APKS[@]}."
-            if (( ${#DEBUG_APKS[@]} > 0 )); then
-              printf '  %s\n' "${DEBUG_APKS[@]}"
-            fi
+            printf '  %s\n' "${DEBUG_APKS[@]}"
             exit 1
           fi
-          cp "${DEBUG_APKS[0]}" android-dist/ORRERY-debug.apk
-          cp "${DEBUG_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.apk"
+          cp "${DEBUG_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-debug.apk"
 
           DEBUG_AAB_DIR="android/build/outputs/bundle/debug"
           mapfile -t DEBUG_AABS < <(find "$DEBUG_AAB_DIR" -type f -name '*.aab' -print | sort)
           if (( ${#DEBUG_AABS[@]} != 1 )); then
             echo "::error::Expected exactly one debug Android App Bundle under $DEBUG_AAB_DIR; found ${#DEBUG_AABS[@]}."
-            printf '  %s\\n' "${DEBUG_AABS[@]}"
+            printf '  %s\n' "${DEBUG_AABS[@]}"
             exit 1
           fi
-          cp "${DEBUG_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.aab"
+          cp "${DEBUG_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-debug.aab"
 
           RELEASE_APK_DIR="android/build/outputs/apk/release"
+          RELEASE_AAB_DIR="android/build/outputs/bundle/release"
+          RELEASE_APKS=()
+          RELEASE_AABS=()
           if [[ -d "$RELEASE_APK_DIR" ]]; then
             mapfile -t RELEASE_APKS < <(find "$RELEASE_APK_DIR" -type f -name '*.apk' -print | sort)
-            if (( ${#RELEASE_APKS[@]} > 0 )); then
-              cp "${RELEASE_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-release.apk"
-            fi
           fi
-
-          RELEASE_AAB_DIR="android/build/outputs/bundle/release"
           if [[ -d "$RELEASE_AAB_DIR" ]]; then
             mapfile -t RELEASE_AABS < <(find "$RELEASE_AAB_DIR" -type f -name '*.aab' -print | sort)
-            if (( ${#RELEASE_AABS[@]} > 0 )); then
-              cp "${RELEASE_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}.aab"
-            fi
+          fi
+
+          if (( ${#RELEASE_APKS[@]} == 1 && ${#RELEASE_AABS[@]} == 1 )); then
+            cp "${RELEASE_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-release.apk"
+            cp "${RELEASE_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-release.aab"
+            {
+              echo "Application: ORRERY"
+              echo "Version: ${APP_VERSION}"
+              echo "Release APK: present (configured release signing)"
+              echo "Release AAB: present (configured release signing)"
+              echo "Debug APK/AAB: included for testing"
+            } > android-dist/BUILD-INFO.txt
+          elif (( ${#RELEASE_APKS[@]} == 0 && ${#RELEASE_AABS[@]} == 0 )); then
+            {
+              echo "Application: ORRERY"
+              echo "Version: ${APP_VERSION}"
+              echo "Release signing: not configured"
+              echo "Distributions: debug APK and debug AAB only"
+              echo "The debug APK is for direct testing; it is not a Play Store release."
+            } > android-dist/BUILD-INFO.txt
+          else
+            echo "::error::Incomplete release outputs. Expected both a release APK and AAB, found ${#RELEASE_APKS[@]} APK(s) and ${#RELEASE_AABS[@]} AAB(s)."
+            exit 1
           fi
 
       - name: Upload Android distributions
