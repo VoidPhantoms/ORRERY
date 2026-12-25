@@ -388,7 +388,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
         Button(onClick = { exportCsv(context, "orrery-inventory.csv", "ISBN,Title,Author,Category,Copies,Available\n" + books.joinToString("\n") { "\"${it.isbn}\",\"${it.title}\",\"${it.author}\",\"${it.category}\",${it.totalCopies},${it.availableCopies}" }) }) { Text("Export inventory CSV") }
         Button(onClick = {
             val csv = buildString {
-                append("Book,Student,Class,Section,Student ID,Issued,Due,Returned\\n")
+                append("Book,Student,Class,Section,Student ID,Issued,Due,Returned\n")
                 loans.forEach { loan ->
                     append(
                         listOf(
@@ -402,7 +402,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
                             loan.returnedOn ?: ""
                         ).joinToString(",") { value -> csvCell(value) }
                     )
-                    append('\\n')
+                    append('\n')
                 }
             }
             exportCsv(context, "orrery-circulation.csv", csv)
