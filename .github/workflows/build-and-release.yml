@@ -84,7 +84,7 @@ jobs:
           sudo apt-get install -y fakeroot xvfb xauth
 
       - name: Test and build
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: bash .github/scripts/maven-retry.sh mvn --batch-mode --no-transfer-progress verify
 
       - name: Generate platform app icons from the ORRERY logo
         shell: bash
