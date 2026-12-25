@@ -515,7 +515,7 @@ public final class LibraryRepository {
 
     public void saveSettings(int loanDays, long dailyFinePaise, int maxRenewals, String theme)
             throws SQLException {
-        saveSettings(loanDays, dailyFinePaise, maxRenewals, theme, "teal");
+        saveSettings(loanDays, dailyFinePaise, maxRenewals, theme, "crimson");
     }
 
     public void saveSettings(int loanDays, long dailyFinePaise, int maxRenewals, String theme, String accent)
