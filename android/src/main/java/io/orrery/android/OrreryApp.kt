@@ -26,7 +26,7 @@ private data class Destination(val label: String, val route: String, val icon: I
 private val destinations = listOf(
     Destination("Observatory", "dashboard", Icons.Default.Dashboard),
     Destination("Catalogue", "books", Icons.Default.MenuBook),
-    Destination("Members", "members", Icons.Default.People),
+    Destination("Students", "members", Icons.Default.People),
     Destination("Circulation", "loans", Icons.Default.SwapHoriz),
     Destination("Reports", "reports", Icons.Default.Assessment),
     Destination("System", "settings", Icons.Default.Settings)
