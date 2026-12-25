@@ -47,10 +47,18 @@ class OrreryViewModel(private val repository: LibraryRepository) : ViewModel() {
             repository.payFine(id, paise, note); message.value = "Payment recorded"
         }.onFailure { message.value = it.message ?: "Unable to record payment" }
     }
-    fun saveSettings(loanDays: Int, fineRupees: String, renewals: Int, theme: String) = viewModelScope.launch {
+    fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch {
+        runCatching {
+            repository.saveNotificationsEnabled(enabled)
+            refreshSettings()
+            message.value = if (enabled) "Daily offline reminders enabled" else "Reminders disabled"
+        }.onFailure { message.value = it.message ?: "Unable to update reminders" }
+    }
+
+    fun saveSettings(loanDays: Int, fineRupees: String, renewals: Int, theme: String, accent: String) = viewModelScope.launch {
         runCatching {
             val paise = (fineRupees.toBigDecimalOrNull()?.multiply(java.math.BigDecimal("100"))?.setScale(0)?.longValueExact() ?: throw IllegalArgumentException("Enter a valid fine rate"))
-            repository.saveSettings(loanDays, paise, renewals, theme); refreshSettings(); message.value = "Settings saved"
+            repository.saveSettings(loanDays, paise, renewals, theme, accent); refreshSettings(); message.value = "Settings saved"
         }.onFailure { message.value = it.message ?: "Unable to save settings" }
     }
 }
