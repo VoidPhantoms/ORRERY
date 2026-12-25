@@ -11,7 +11,7 @@ Android reminders use WorkManager and read the Room database on the device. They
 - Critical circulation and settings changes use transactions.
 - SQLite constraints, foreign keys and triggers enforce inventory availability, active-loan uniqueness, return rules and fine-payment limits.
 - Audit entries are append-only through normal app/database SQL access. Triggers reject UPDATE and DELETE against `audit_log`.
-- Desktop database folders are restricted to owner-only POSIX permissions where supported. Backup files are similarly restricted where supported.
+- Desktop database and backup files are set to owner-only POSIX permissions where supported. Parent folders and filesystems without POSIX permission support rely on operating-system account isolation.
 - Android data stays in app-private storage, and Android Auto Backup is disabled. Explicit JSON export and restore remain available.
 - Desktop restore checks SQLite integrity and schema identity before replacing the database. Android restore validates the backup and its relationships before applying a transaction.
 
