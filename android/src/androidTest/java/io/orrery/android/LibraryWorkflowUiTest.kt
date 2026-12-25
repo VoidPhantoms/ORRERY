@@ -107,13 +107,11 @@ class LibraryWorkflowUiTest {
         waitForContentDescription("Edit student Emulator Student")
         compose.onNodeWithContentDescription("Edit student Emulator Student").performClick()
         waitForText("Edit student")
-        compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextClearance()
+        waitForTag("student-class-input")
+        compose.onNodeWithTag("student-class-input").performTextReplacement("Class 9")
         closeSoftKeyboard()
-        compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextInput("Class 9")
-        closeSoftKeyboard()
-        compose.onNodeWithText("Section (e.g. A, B)").performTextClearance()
-        closeSoftKeyboard()
-        compose.onNodeWithText("Section (e.g. A, B)").performTextInput("C")
+        waitForTag("student-section-input")
+        compose.onNodeWithTag("student-section-input").performTextReplacement("C")
         closeSoftKeyboard()
         compose.onNodeWithText("Save changes").performClick()
         assertStudentPlacement("Class 9", "C")
@@ -204,6 +202,22 @@ class LibraryWorkflowUiTest {
             }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
             throw AssertionError(
                 "Timed out waiting for UI text '$value' (substring=$substring).\nCurrent Compose semantics tree:\n$semantics",
+                failure
+            )
+        }
+    }
+
+    private fun waitForTag(value: String) {
+        try {
+            compose.waitUntil(timeoutMillis = 30_000) {
+                compose.onAllNodesWithTag(value).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: Throwable) {
+            val semantics = runCatching {
+                compose.onRoot(useUnmergedTree = true).printToString()
+            }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
+            throw AssertionError(
+                "Timed out waiting for Compose test tag '$value'.\nCurrent Compose semantics tree:\n$semantics",
                 failure
             )
         }
