@@ -386,7 +386,27 @@ fun ReportsScreen(vm: OrreryViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Button(onClick = { exportCsv(context, "orrery-inventory.csv", "ISBN,Title,Author,Category,Copies,Available\n" + books.joinToString("\n") { "\"${it.isbn}\",\"${it.title}\",\"${it.author}\",\"${it.category}\",${it.totalCopies},${it.availableCopies}" }) }) { Text("Export inventory CSV") }
-        Button(onClick = { exportCsv(context, "orrery-circulation.csv", "Book,Student,Class,Section,Student ID,Issued,Due,Returned\n" + loans.joinToString("\n") { "\"${it.bookTitle}\",\"${it.memberName}\",\"${it.className}\",\"${it.section}\",\"${it.memberId}\",${it.issuedOn},${it.dueOn},${it.returnedOn ?: \"\"}" }) }) { Text("Export circulation CSV") }
+        Button(onClick = {
+            val csv = buildString {
+                append("Book,Student,Class,Section,Student ID,Issued,Due,Returned\\n")
+                loans.forEach { loan ->
+                    append(
+                        listOf(
+                            loan.bookTitle,
+                            loan.memberName,
+                            loan.className,
+                            loan.section,
+                            loan.memberId.toString(),
+                            loan.issuedOn,
+                            loan.dueOn,
+                            loan.returnedOn ?: ""
+                        ).joinToString(",") { value -> csvCell(value) }
+                    )
+                    append('\\n')
+                }
+            }
+            exportCsv(context, "orrery-circulation.csv", csv)
+        }) { Text("Export circulation CSV") }
     }
 }
 
