@@ -277,16 +277,38 @@ jobs:
             adb shell wm size reset
             adb shell wm density reset
 
-      - name: Upload Android instrumentation results
+      - name: Summarize Android instrumentation results
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: android-instrumentation-results
-          path: |
-            android/build/reports/androidTests/connected/
-            android/build/outputs/androidTest-results/connected/
-          if-no-files-found: ignore
-          retention-days: 7
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = Path("android/build/outputs/androidTest-results/connected")
+          reports = sorted(root.rglob("TEST*.xml")) if root.exists() else []
+          lines = ["## Android UI test results", ""]
+          if not reports:
+              lines.append("No instrumentation XML report was generated.")
+          else:
+              for report in reports:
+                  suite = ET.parse(report).getroot()
+                  lines.append(
+                      f"- **{suite.attrib.get('name', report.name)}**: "
+                      f"{suite.attrib.get('tests', '0')} tests, "
+                      f"{suite.attrib.get('failures', '0')} failures, "
+                      f"{suite.attrib.get('errors', '0')} errors, "
+                      f"{suite.attrib.get('skipped', '0')} skipped."
+                  )
+                  for case in suite.findall(".//testcase"):
+                      for failure in list(case.findall("failure")) + list(case.findall("error")):
+                          message = (failure.text or failure.attrib.get("message", "")).strip()
+                          if message:
+                              lines.extend(["", f"  - **{case.attrib.get('name', 'Test failure')}**", "```text", message[:4000], "```"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines) + "\n")
+          PY
 
       - name: Build signed release APK and AAB
         shell: bash
