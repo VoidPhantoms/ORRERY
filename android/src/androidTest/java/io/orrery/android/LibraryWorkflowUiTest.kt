@@ -103,7 +103,8 @@ class LibraryWorkflowUiTest {
 
         // Change the student's current placement after issue.
         tapTab("Students")
-        compose.onNodeWithText("Emulator Student").performClick()
+        compose.onNodeWithContentDescription("Edit student Emulator Student").performClick()
+        waitForText("Edit student")
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextClearance()
         closeSoftKeyboard()
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextInput("Class 9")
