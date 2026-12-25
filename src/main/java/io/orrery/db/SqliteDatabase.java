@@ -9,6 +9,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 public final class SqliteDatabase {
+    private static final int CURRENT_SCHEMA_VERSION = 3;
+
     private final Path file;
 
     public SqliteDatabase(Path file) {
@@ -128,6 +130,13 @@ public final class SqliteDatabase {
             }
         } catch (SQLException exception) {
             throw new SQLException("The selected database is not a supported ORRERY backup", exception);
+        }
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + backup);
+             Statement statement = connection.createStatement();
+             var result = statement.executeQuery("SELECT COALESCE(MAX(version), 0) FROM schema_version")) {
+            if (!result.next() || result.getInt(1) > CURRENT_SCHEMA_VERSION) {
+                throw new SQLException("The selected backup was created by a newer ORRERY version");
+            }
         }
         Files.createDirectories(file.getParent());
         Path staged = file.resolveSibling(file.getFileName() + ".restore-" + java.util.UUID.randomUUID());
