@@ -40,7 +40,7 @@ class LibraryWorkflowUiTest {
 
         // A non-matching catalogue search must not filter the issue picker.
         tapTab("Catalogue")
-        compose.onNodeWithText("Search catalogue").performTextInput("no matching title")
+        compose.onNodeWithText("Search title, author, ISBN, shelf…").performTextInput("no matching title")
         compose.onNodeWithText("Add book").performClick()
         compose.onNodeWithText("ISBN").performTextInput("9780306406157")
         compose.onNodeWithText("Title").performTextInput("Emulator Smoke Book")
