@@ -155,7 +155,7 @@ public final class LibraryService {
 
     public void saveSettings(int loanDays, String fineRupees, int maxRenewals, String theme)
             throws SQLException {
-        saveSettings(loanDays, fineRupees, maxRenewals, theme, "teal");
+        saveSettings(loanDays, fineRupees, maxRenewals, theme, "crimson");
     }
 
     public void saveSettings(int loanDays, String fineRupees, int maxRenewals, String theme, String accent)
@@ -178,7 +178,7 @@ public final class LibraryService {
         if (!"dark".equals(theme) && !"light".equals(theme)) {
             throw new IllegalArgumentException("Choose a supported appearance");
         }
-        if (!List.of("teal", "cyan", "amber", "rose").contains(accent)) {
+        if (!List.of("crimson", "teal", "cyan", "amber", "rose").contains(accent)) {
             throw new IllegalArgumentException("Choose a supported accent colour");
         }
         long paise = rupees.movePointRight(2).longValueExact();
