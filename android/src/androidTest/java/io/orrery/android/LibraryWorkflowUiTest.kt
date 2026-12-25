@@ -3,6 +3,11 @@ package io.orrery.android
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,11 +73,25 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Emulator Student").assertExists()
         compose.onNodeWithText("Class 8 · Section B").assertExists()
 
-        // The supplied Crimson preset must persist through the settings repository.
+        // Settings must persist to the real Room database, not merely change a selected chip.
         openSystemSettings()
-        compose.onNodeWithText("Crimson").performClick()
+        compose.onNodeWithText("Teal").performClick()
         compose.onNodeWithText("Save settings").performClick()
-        waitForText("Settings saved")
+        val database = OrreryDatabase.get(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        )
+        compose.waitUntil(timeoutMillis = 15_000) {
+            runBlocking {
+                withContext(Dispatchers.IO) {
+                    database.dao().setting("accent") == "teal"
+                }
+            }
+        }
+        assertEquals(
+            "The accent should be persisted in Room",
+            "teal",
+            runBlocking { withContext(Dispatchers.IO) { database.dao().setting("accent") } }
+        )
     }
 
     private fun tapTab(label: String) {
