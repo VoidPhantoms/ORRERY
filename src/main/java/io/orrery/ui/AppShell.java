@@ -129,6 +129,7 @@ public final class AppShell extends BorderPane {
         }
         runTask(service::settings, values -> {
             appearance = values.getOrDefault("theme", "dark");
+            accent = values.getOrDefault("accent", "crimson");
             applyTheme();
         });
         String initialPage = System.getProperty("orrery.screenshot.page", "Observatory");
