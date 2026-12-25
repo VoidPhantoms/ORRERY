@@ -65,10 +65,19 @@ require_bundle_entry() {
     echo "Missing desktop app bundle archive: $archive_path" >&2
     exit 1
   fi
-  if ! tar -tzf "$archive_path" | grep -Fxq "$expected_entry"; then
+  local listing
+  listing="$(mktemp)"
+  if ! tar -tzf "$archive_path" > "$listing"; then
+    rm -f "$listing"
+    echo "Unable to inspect desktop app bundle: $archive_path" >&2
+    exit 1
+  fi
+  if ! grep -Fx "$expected_entry" "$listing" >/dev/null; then
+    rm -f "$listing"
     echo "Desktop app bundle $archive_path is missing $expected_entry" >&2
     exit 1
   fi
+  rm -f "$listing"
 }
 
 copy_artifact "android-distributions" "$BUNDLE_DIR/Android"
