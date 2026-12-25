@@ -6,7 +6,7 @@
 }
 .orrery-root { -fx-background-color: #111519; }
 .sidebar { -fx-background-color: #0c1013; -fx-border-color: #262e33; -fx-border-width: 0 1 0 0; }
-.brand-mark { -fx-background-color: #1b2a2e; -fx-background-radius: 9; -fx-border-color: #4aafb0; -fx-border-radius: 9; }
+.brand-mark { -fx-background-color: transparent; -fx-background-radius: 0; -fx-border-color: transparent; -fx-border-radius: 0; }
 .brand-name { -fx-text-fill: #eef4f3; -fx-font-size: 16px; -fx-font-weight: 700; -fx-letter-spacing: 1.8px; }
 .brand-caption { -fx-text-fill: #78878d; -fx-font-size: 10px; -fx-letter-spacing: 1.2px; }
 .nav-caption { -fx-text-fill: #647278; -fx-font-size: 10px; -fx-font-weight: 700; -fx-letter-spacing: 1.4px; }

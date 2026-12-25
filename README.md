@@ -57,6 +57,8 @@ The app creates its database on first launch. Set `-Dorrery.home=/path/to/data` 
 | Windows | `.msi` |
 | macOS | `.dmg` |
 
+The supplied purple-and-white library mark is used in the desktop sidebar/window and Android launcher/app bar. The desktop packaging workflow derives native PNG, ICO and ICNS assets from the same source image using the JDK, then embeds the matching icon in Linux, Windows and macOS installers.
+
 The GitHub Actions workflow runs tests, packages the native app, and uploads each platform artifact on relevant pushes and pull requests. Push a version tag such as `v1.0.0` to attach all three packages to a GitHub Release. The current packages are not code-signed or notarized; macOS may display its standard first-launch Gatekeeper confirmation.
 
 The platform packages include a Java runtime. From a checkout, use `mvn verify` to run tests and build. To package locally, run Maven on the target operating system and use `jpackage` with the shaded jar in `target/`.
@@ -81,6 +83,7 @@ src/main/resources/
   db/migration/
   io/orrery/ui/orrery.css
 src/test/java/  service and database integration tests
+tools/          JDK-only platform icon packager
 docs/           architecture and screenshots
 .github/workflows/build-and-release.yml
 ```

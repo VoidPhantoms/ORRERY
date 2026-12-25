@@ -16,6 +16,8 @@ import javafx.print.PrinterJob;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
@@ -140,9 +142,16 @@ public final class AppShell extends BorderPane {
         brand.setAlignment(Pos.CENTER_LEFT);
         StackPane mark = new StackPane();
         mark.getStyleClass().add("brand-mark");
-        mark.setMinSize(36, 36);
-        mark.setMaxSize(36, 36);
-        mark.getChildren().add(new VectorMark());
+        mark.setMinSize(44, 44);
+        mark.setMaxSize(44, 44);
+        var logoResource = getClass().getResource("/io/orrery/ui/orrery-logo.jpg");
+        if (logoResource == null) {
+            throw new IllegalStateException("ORRERY logo resource is missing");
+        }
+        ImageView logo = new ImageView(new Image(logoResource.toExternalForm(), 44, 44, true, true));
+        logo.setSmooth(true);
+        logo.setAccessibleText("ORRERY library logo");
+        mark.getChildren().add(logo);
         VBox brandText = new VBox(2, label("ORRERY", "brand-name"), label("LIBRARY SYSTEM", "brand-caption"));
         brand.getChildren().addAll(mark, brandText);
         Label navLabel = label("WORKSPACE", "nav-caption");
@@ -1225,24 +1234,6 @@ public final class AppShell extends BorderPane {
 
     private static String money(long paise) {
         return String.format(Locale.ROOT, "₹%,.2f", paise / 100.0);
-    }
-
-    private static final class VectorMark extends Canvas {
-        private VectorMark() {
-            setWidth(22);
-            setHeight(22);
-            GraphicsContext graphics = getGraphicsContext2D();
-            graphics.setStroke(javafx.scene.paint.Color.web("#79d3ca"));
-            graphics.setLineWidth(1.4);
-            graphics.strokeOval(2, 2, 18, 18);
-            graphics.strokeOval(6, 6, 10, 10);
-            graphics.strokeLine(11, 0, 11, 5);
-            graphics.strokeLine(11, 17, 11, 22);
-            graphics.strokeLine(0, 11, 5, 11);
-            graphics.strokeLine(17, 11, 22, 11);
-            graphics.setFill(javafx.scene.paint.Color.web("#d3f0e9"));
-            graphics.fillOval(9.3, 9.3, 3.4, 3.4);
-        }
     }
 
     private static final class NavGlyph extends Canvas {

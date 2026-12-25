@@ -58,7 +58,7 @@ public final class OrreryApp extends Application {
         stage.setMinWidth(900);
         stage.setMinHeight(620);
         stage.setScene(scene);
-        var icon = getClass().getResource("/io/orrery/ui/orbit-mark.png");
+        var icon = getClass().getResource("/io/orrery/ui/orrery-logo.jpg");
         if (icon != null) {
             stage.getIcons().add(new Image(icon.toExternalForm()));
         }

@@ -10,6 +10,8 @@ on:
       - "**/*.xml"
       - "**/*.sql"
       - "**/*.css"
+      - "**/*.jpg"
+      - "**/*.png"
       - "**/*.yml"
       - "**/*.kts"
       - "gradle/**"
@@ -26,6 +28,8 @@ on:
       - "**/*.xml"
       - "**/*.sql"
       - "**/*.css"
+      - "**/*.jpg"
+      - "**/*.png"
       - "**/*.yml"
       - "**/*.kts"
       - "gradle/**"
@@ -80,6 +84,15 @@ jobs:
       - name: Test and build
         run: mvn --batch-mode --no-transfer-progress verify
 
+      - name: Generate platform app icons from the ORRERY logo
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/orrery-icons"
+          java tools/IconPackager.java src/main/resources/io/orrery/ui/orrery-logo.jpg "$RUNNER_TEMP/orrery-icons"
+          test -s "$RUNNER_TEMP/orrery-icons/orrery.png"
+          test -s "$RUNNER_TEMP/orrery-icons/orrery.ico"
+          test -s "$RUNNER_TEMP/orrery-icons/orrery.icns"
+
       - name: Prepare application image input
         shell: bash
         run: |
@@ -94,10 +107,18 @@ jobs:
       - name: Create native package
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.png"
+          elif [[ "$RUNNER_OS" == "Windows" ]]; then
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.ico"
+          else
+            APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.icns"
+          fi
           COMMON=(--input package-input --dest dist --name ORRERY
             --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryApp
             --app-version "$APP_VERSION" --vendor "VoidPhantoms"
-            --description "Offline-first desktop library management")
+            --description "Offline-first desktop library management"
+            --icon "$APP_ICON")
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             jpackage "${COMMON[@]}" --type deb --linux-shortcut --linux-menu-group Office --linux-app-category Office
           elif [[ "$RUNNER_OS" == "Windows" ]]; then
