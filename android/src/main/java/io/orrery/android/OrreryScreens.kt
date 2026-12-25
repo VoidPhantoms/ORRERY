@@ -24,6 +24,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontFamily
@@ -343,7 +345,7 @@ fun MembersScreen(vm: OrreryViewModel) {
                         Text(member.phone.ifBlank { "—" }, Modifier.weight(0.9f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         Text(member.activeLoans.toString(), Modifier.weight(0.75f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
                         Text(if (member.active) "ACTIVE" else "INACTIVE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = if (member.active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, maxLines = 1)
-                        TextButton(enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
+                        TextButton(modifier = Modifier.semantics { contentDescription = if (member.active) "Archive ${member.fullName}" else "Restore ${member.fullName}" }, enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
                             Text(if (member.active) "Archive" else "Restore")
                         }
                     }
@@ -363,7 +365,7 @@ fun MembersScreen(vm: OrreryViewModel) {
                                 if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
+                            TextButton(modifier = Modifier.semantics { contentDescription = if (member.active) "Archive ${member.fullName}" else "Restore ${member.fullName}" }, enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
                                 Text(if (member.active) "Archive" else "Restore")
                             }
                         }
@@ -498,12 +500,12 @@ fun LoansScreen(vm: OrreryViewModel) {
                         if (loan.returnedOn == null) {
                             Column(Modifier.width(126.dp), horizontalAlignment = Alignment.End) {
                                 Row {
-                                    TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
+                                    TextButton(modifier = Modifier.semantics { contentDescription = "Return ${loan.bookTitle}" }, onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
                                     TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
                                 }
                             }
                         } else if (loan.outstandingFinePaise > 0) {
-                            TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
+                            TextButton(modifier = Modifier.semantics { contentDescription = "Settle fine ${loan.bookTitle}" }, onClick = { fineTarget = loan }) { Text("Settle fine") }
                         } else {
                             Spacer(Modifier.width(126.dp))
                         }
@@ -532,10 +534,10 @@ fun LoansScreen(vm: OrreryViewModel) {
                                 style = MaterialTheme.typography.labelSmall,
                                 color = when { loan.returnedOn != null -> MaterialTheme.colorScheme.tertiary; isOverdue -> MaterialTheme.colorScheme.secondary; else -> MaterialTheme.colorScheme.primary })
                             if (loan.returnedOn == null) Row {
-                                TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
+                                TextButton(modifier = Modifier.semantics { contentDescription = "Return ${loan.bookTitle}" }, onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
                                 TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
                             }
-                            if (loan.returnedOn != null && loan.outstandingFinePaise > 0) TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
+                            if (loan.returnedOn != null && loan.outstandingFinePaise > 0) TextButton(modifier = Modifier.semantics { contentDescription = "Settle fine ${loan.bookTitle}" }, onClick = { fineTarget = loan }) { Text("Settle fine") }
                         }
                     }
                 }

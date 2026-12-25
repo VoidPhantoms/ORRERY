@@ -104,15 +104,15 @@ class LibraryWorkflowUiTest {
 
         // The open loan keeps its original snapshot, and the active student
         // cannot be archived while that loan is still open.
-        compose.onNodeWithText("Archive").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Archive Emulator Student").assertIsNotEnabled()
         tapTab("Circulation")
         compose.onNodeWithText("Emulator Student").assertExists()
         assertStudentPlacement("Class 8", "B")
 
         // Fine settlement is available only after return; partial payments reduce the balance.
-        compose.onNodeWithText("Return").performClick()
+        compose.onNodeWithContentDescription("Return Emulator Smoke Book").performClick()
         waitForText("RETURNED")
-        compose.onNodeWithText("Settle fine").performClick()
+        compose.onNodeWithContentDescription("Settle fine Emulator Smoke Book").performClick()
         compose.onNodeWithText("Payment amount (INR)").performTextClearance()
         compose.onNodeWithText("Payment amount (INR)").performTextInput("5.00")
         compose.onNodeWithText("Note (optional)").performTextInput("Partial payment")
