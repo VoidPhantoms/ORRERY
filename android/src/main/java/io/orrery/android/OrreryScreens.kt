@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +32,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -191,27 +194,66 @@ fun BooksScreen(vm: OrreryViewModel) {
     val books by vm.books.collectAsState()
     val query by vm.bookSearchQuery.collectAsState()
     val includeArchived by vm.includeArchivedBooks.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Catalogue", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Search titles, check copy availability and maintain your collection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(value = query, onValueChange = vm::setBookSearchQuery, label = { Text("Search catalogue") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { adding = true }, shape = ActionPillShape) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add book") }
+        Text("Book register · search titles, availability and shelf location", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(value = query, onValueChange = vm::setBookSearchQuery, label = { Text("Search title, author, ISBN, shelf…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                modifier = Modifier.weight(1f), singleLine = true)
+            Button(onClick = { adding = true }, shape = ActionPillShape) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add title") }
             FilterChip(selected = includeArchived, onClick = { vm.setIncludeArchivedBooks(!includeArchived) }, label = { Text("Include archived") })
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(books) { book ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f).clickable { dialog = book }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(book.title, fontWeight = FontWeight.Bold)
-                            Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall)
-                            Text("${book.availableCopies}/${book.totalCopies} copies available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                            if (book.archived) Text("Archived · unavailable for new issues", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                            Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        if (wide) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("ISBN", Modifier.weight(1.25f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("TITLE", Modifier.weight(1.9f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("AUTHOR", Modifier.weight(1.35f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("PUBLISHER", Modifier.weight(1.25f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("CATEGORY", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("SHELF", Modifier.weight(0.65f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("COPIES", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text("STATE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.width(72.dp))
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                items(books, key = { it.id }) { book ->
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { dialog = book }.padding(horizontal = 10.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(book.isbn, Modifier.weight(1.25f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(book.title, Modifier.weight(1.9f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(book.author, Modifier.weight(1.35f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(book.publisher, Modifier.weight(1.25f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(book.category, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(book.shelf, Modifier.weight(0.65f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary, maxLines = 1)
+                        Text("${book.availableCopies}/${book.totalCopies}", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = if (book.availableCopies > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, maxLines = 1)
+                        Text(if (book.archived) "ARCHIVED" else "ACTIVE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = if (book.archived) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary, maxLines = 1)
                         TextButton(onClick = { vm.archiveBook(book.id, !book.archived) }) { Text(if (book.archived) "Restore" else "Archive") }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
+                if (books.isEmpty()) item { EmptyTableState("No books match this search") }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(books, key = { it.id }) { book ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f).clickable { dialog = book }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(book.title, fontWeight = FontWeight.Bold)
+                                Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall)
+                                Text("${book.availableCopies}/${book.totalCopies} copies available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                                if (book.archived) Text("Archived · unavailable for new issues", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { vm.archiveBook(book.id, !book.archived) }) { Text(if (book.archived) "Restore" else "Archive") }
+                        }
                     }
                 }
             }
@@ -219,6 +261,13 @@ fun BooksScreen(vm: OrreryViewModel) {
     }
     if (adding) BookDialog(null) { adding = false; if (it != null) vm.saveBook(it) }
     dialog?.let { current -> BookDialog(current) { result -> dialog = null; if (result != null) vm.saveBook(result) } }
+}
+
+@Composable
+private fun EmptyTableState(message: String) {
+    Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -254,28 +303,68 @@ fun MembersScreen(vm: OrreryViewModel) {
     val members by vm.members.collectAsState()
     val query by vm.memberSearchQuery.collectAsState()
     val includeInactive by vm.includeInactiveMembers.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp)) {
         Text("Students", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Student register · class and section are required before borrowing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(value = query, onValueChange = vm::setMemberSearchQuery, label = { Text("Search students, class or section") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(value = query, onValueChange = vm::setMemberSearchQuery, label = { Text("Search student ID, name, class or section") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.weight(1f), singleLine = true)
             Button(onClick = { adding = true }, shape = ActionPillShape) { Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Register student") }
             FilterChip(selected = includeInactive, onClick = { vm.setIncludeInactiveMembers(!includeInactive) }, label = { Text("Include archived") })
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(members) { member ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f).clickable { editing = member }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(member.fullName, fontWeight = FontWeight.Bold)
-                            Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                            Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                            if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                            Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+        if (wide) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("STUDENT ID", Modifier.weight(1.0f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("STUDENT NAME", Modifier.weight(1.5f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("CLASS", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("SECTION", Modifier.weight(0.55f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("EMAIL", Modifier.weight(1.55f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("PHONE", Modifier.weight(0.9f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("OPEN LOANS", Modifier.weight(0.75f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("STATUS", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(74.dp))
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                items(members, key = { it.id }) { member ->
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { editing = member }.padding(horizontal = 10.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(member.memberCode, Modifier.weight(1.0f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary, maxLines = 1)
+                        Text(member.fullName, Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(member.className, Modifier.weight(0.7f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text(member.section, Modifier.weight(0.55f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
+                        Text(member.email.ifBlank { "—" }, Modifier.weight(1.55f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(member.phone.ifBlank { "—" }, Modifier.weight(0.9f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text(member.activeLoans.toString(), Modifier.weight(0.75f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
+                        Text(if (member.active) "ACTIVE" else "INACTIVE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = if (member.active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, maxLines = 1)
                         TextButton(enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
                             Text(if (member.active) "Archive" else "Restore")
+                        }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
+                if (members.isEmpty()) item { EmptyTableState("No students match this search") }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                items(members, key = { it.id }) { member ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f).clickable { editing = member }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(member.fullName, fontWeight = FontWeight.Bold)
+                                Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                                Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                                if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
+                                Text(if (member.active) "Archive" else "Restore")
+                            }
                         }
                     }
                 }
@@ -330,64 +419,125 @@ fun LoansScreen(vm: OrreryViewModel) {
     var fineTarget by remember { mutableStateOf<LoanRow?>(null) }
     val loans by vm.loans.collectAsState()
     val query by vm.loanSearchQuery.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val today = remember { LocalDate.now().toString() }
+    val active = loans.filter { it.returnedOn == null }
+    val overdue = active.filter { runCatching { LocalDate.parse(it.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false) }
+    val totalFine = loans.sumOf { if (it.returnedOn == null) it.outstandingFinePaise else it.finePaise }
+    Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Circulation", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Issue, return and renew books. Student class and section are retained in each loan record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(query, onValueChange = vm::setLoanSearchQuery, label = { Text("Search circulation") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = { issueDialog = true }, modifier = Modifier.padding(vertical = 8.dp), shape = ActionPillShape) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue book") }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(loans) { loan ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(loan.bookTitle, fontWeight = FontWeight.Bold)
-                        Text(loan.memberName, style = MaterialTheme.typography.bodyMedium)
-                        Text("${loan.className} · Section ${loan.section}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Text("Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
-                        val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.now()) }.getOrDefault(false)
-                        val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
-                        if (shownFine > 0) {
-                            Text(
+        Text("Issue, renew and return books with automatic due dates and fines", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SummaryChip("${active.size} On loan", MaterialTheme.colorScheme.secondary)
+                SummaryChip("${overdue.size} Overdue", MaterialTheme.colorScheme.error)
+                SummaryChip(String.format(java.util.Locale.ROOT, "₹%.2f Fines", totalFine / 100.0), MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(query, onValueChange = vm::setLoanSearchQuery, label = { Text("Search title, student, ID or class…") },
+                leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.weight(1f), singleLine = true)
+            Button(onClick = { issueDialog = true }, shape = ActionPillShape) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue a book") }
+        }
+        if (wide) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("LOAN", Modifier.weight(0.45f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("TITLE", Modifier.weight(1.35f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("STUDENT", Modifier.weight(1.1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("CLASS", Modifier.weight(0.75f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("ISSUED", Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("DUE", Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("RETURNED", Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("FINE", Modifier.weight(0.72f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("STATE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(126.dp))
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                items(loans, key = { it.id }) { loan ->
+                    val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false)
+                    val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 9.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("#${loan.id}", Modifier.weight(0.45f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(loan.bookTitle, Modifier.weight(1.35f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(loan.memberName, Modifier.weight(1.1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${loan.className} · ${loan.section}", Modifier.weight(0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(loan.issuedOn, Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
+                        Text(loan.dueOn, Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+                            color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(loan.returnedOn ?: "—", Modifier.weight(0.78f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0), Modifier.weight(0.72f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+                            color = if (isOverdue || shownFine > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(when { loan.returnedOn != null -> "RETURNED"; isOverdue -> "OVERDUE"; else -> "ON LOAN" },
+                            Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall,
+                            color = when { loan.returnedOn != null -> MaterialTheme.colorScheme.tertiary; isOverdue -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.secondary }, maxLines = 1)
+                        if (loan.returnedOn == null) {
+                            Column(Modifier.width(126.dp), horizontalAlignment = Alignment.End) {
+                                Row {
+                                    TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
+                                    TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
+                                }
+                            }
+                        } else if (loan.outstandingFinePaise > 0) {
+                            TextButton(onClick = { fineTarget = loan }) { Text("Settle") }
+                        } else {
+                            Spacer(Modifier.width(126.dp))
+                        }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
+                if (loans.isEmpty()) item { EmptyTableState("No circulation records match this view") }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(loans, key = { it.id }) { loan ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(loan.bookTitle, fontWeight = FontWeight.Bold)
+                            Text(loan.memberName, style = MaterialTheme.typography.bodyMedium)
+                            Text("${loan.className} · Section ${loan.section}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text("Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
+                            val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false)
+                            val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+                            if (shownFine > 0) Text(
                                 "${if (loan.returnedOn == null) "Accrued fine" else "Fine"} · ${String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isOverdue) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                             )
-                        }
-                        if (loan.returnedOn != null && loan.outstandingFinePaise > 0) {
-                            Text(
-                                "Outstanding · ${String.format(java.util.Locale.ROOT, "₹%.2f", loan.outstandingFinePaise / 100.0)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
-                        }
-                        Text(
-                            when { loan.returnedOn != null -> "RETURNED"; isOverdue -> "OVERDUE"; else -> "ON LOAN" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when { loan.returnedOn != null -> MaterialTheme.colorScheme.tertiary; isOverdue -> MaterialTheme.colorScheme.secondary; else -> MaterialTheme.colorScheme.primary }
-                        )
-                        if (loan.returnedOn == null) Row {
-                            TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
-                            TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
+                            Text(when { loan.returnedOn != null -> "RETURNED"; isOverdue -> "OVERDUE"; else -> "ON LOAN" },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when { loan.returnedOn != null -> MaterialTheme.colorScheme.tertiary; isOverdue -> MaterialTheme.colorScheme.secondary; else -> MaterialTheme.colorScheme.primary })
+                            if (loan.returnedOn == null) Row {
+                                TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
+                                TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
+                            }
+                            if (loan.returnedOn != null && loan.outstandingFinePaise > 0) TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
                         }
                     }
                 }
             }
         }
     }
-    if (issueDialog) {
-        IssueDialog(vm, onClose = { issueDialog = false })
-    }
+    if (issueDialog) IssueDialog(vm, onClose = { issueDialog = false })
     fineTarget?.let { loan ->
-        FinePaymentDialog(
-            loan = loan,
-            onDismiss = { fineTarget = null },
-            onRecord = { amount, note ->
-                vm.payFine(loan.id, amount, note)
-                fineTarget = null
-            }
-        )
+        FinePaymentDialog(loan, onDismiss = { fineTarget = null }, onRecord = { amount, note ->
+            vm.payFine(loan.id, amount, note); fineTarget = null
+        })
     }
 }
+
+@Composable
+private fun SummaryChip(text: String, color: androidx.compose.ui.graphics.Color) {
+    Surface(color = color.copy(alpha = 0.13f), shape = RoundedCornerShape(999.dp)) {
+        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = color)
+    }
+}
+
 
 @Composable
 private fun FinePaymentDialog(
