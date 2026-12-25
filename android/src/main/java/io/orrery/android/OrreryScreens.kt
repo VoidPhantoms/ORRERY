@@ -334,7 +334,11 @@ fun MembersScreen(vm: OrreryViewModel) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 items(members, key = { it.id }) { member ->
                     Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).clickable { editing = member }.padding(horizontal = 10.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .clickable { editing = member }
+                            .semantics(mergeDescendants = true) { contentDescription = "Edit student ${member.fullName}" }
+                            .padding(horizontal = 10.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(member.memberCode, Modifier.weight(1.0f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.secondary, maxLines = 1)
@@ -358,7 +362,12 @@ fun MembersScreen(vm: OrreryViewModel) {
                 items(members, key = { it.id }) { member ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f).clickable { editing = member }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(
+                                Modifier.weight(1f)
+                                    .clickable { editing = member }
+                                    .semantics(mergeDescendants = true) { contentDescription = "Edit student ${member.fullName}" },
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(member.fullName, fontWeight = FontWeight.Bold)
                                 Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                                 Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
