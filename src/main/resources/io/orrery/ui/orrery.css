@@ -33,6 +33,10 @@
 .surface { -fx-background-color: #18181B; -fx-background-radius: 16; -fx-border-color: #2E2E34; -fx-border-radius: 16; -fx-padding: 16; }
 .button { -fx-background-color: #27272C; -fx-background-radius: 8; -fx-border-color: #3A3A41; -fx-border-radius: 8; -fx-text-fill: #F3F0F2; -fx-padding: 9 14; -fx-cursor: hand; }
 .button:hover { -fx-background-color: #323238; -fx-border-color: #56545D; }
+/* Prevent the generic filled-button style from turning every navigation item into a card. */
+.button.nav-button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: #ADAAAD; }
+.button.nav-button:hover { -fx-background-color: #18181B; -fx-border-color: transparent; -fx-text-fill: #F3F0F2; }
+.button.nav-button.nav-active { -fx-background-color: #27272C; -fx-border-color: #E11D48; -fx-border-width: 0 0 0 3; -fx-text-fill: #FFFFFF; }
 .button:focused { -fx-border-color: #FFB3B6; -fx-border-width: 1.4; }
 .button:disabled { -fx-opacity: .42; }
 .button.primary { -fx-background-color: #E11D48; -fx-border-color: #E11D48; -fx-background-radius: 9999; -fx-border-radius: 9999; -fx-text-fill: #FFFFFF; -fx-font-weight: 600; }
@@ -102,6 +106,9 @@
 .light-theme .table-view .column-header-background { -fx-background-color: #F0EEF1; }
 .light-theme .table-view .column-header .label { -fx-text-fill: #625D64; }
 .light-theme .table-view .table-cell { -fx-text-fill: #29252B; -fx-border-color: transparent transparent #ECE9ED transparent; }
+.light-theme .table-view .table-cell.status-warning { -fx-text-fill: #805A00; }
+.light-theme .table-view .table-cell.status-ok { -fx-text-fill: #087A61; }
+.light-theme .table-view .table-cell.status-error { -fx-text-fill: #A31F36; }
 .light-theme .chart-plot-background { -fx-background-color: #FAF9FA; }
 .light-theme .status-ok { -fx-text-fill: #087A61; }
 .light-theme .status-warning { -fx-text-fill: #805A00; }
