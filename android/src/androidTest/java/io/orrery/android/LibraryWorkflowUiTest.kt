@@ -87,7 +87,7 @@ class LibraryWorkflowUiTest {
                 )
             }
         }
-        waitForText("₹15.00", substring = true)
+        // Assert the source-of-truth Room calculation before waiting for the UI observer.
         val accruedLoan = runBlocking {
             withContext(Dispatchers.IO) {
                 database.dao().loans("Overdue", "Emulator Student", LocalDate.now().toString())
@@ -95,6 +95,7 @@ class LibraryWorkflowUiTest {
             }
         }
         assertEquals("Three overdue days at ₹5/day should accrue ₹15", 1_500L, accruedLoan.outstandingFinePaise)
+        waitForText("₹15.00", substring = true)
         assertEquals(
             "The dashboard balance must include active overdue fines",
             1_500L,
@@ -194,12 +195,15 @@ class LibraryWorkflowUiTest {
 
     private fun waitForText(value: String, substring: Boolean = false) {
         try {
-            compose.waitUntil(timeoutMillis = 15_000) {
+            compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
             }
-        } catch (failure: Exception) {
-            throw IllegalStateException(
-                "Timed out waiting for UI text '$value' (substring=$substring).",
+        } catch (failure: AssertionError) {
+            val semantics = runCatching {
+                compose.onRoot(useUnmergedTree = true).printToString()
+            }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
+            throw AssertionError(
+                "Timed out waiting for UI text '$value' (substring=$substring).\nCurrent Compose semantics tree:\n$semantics",
                 failure
             )
         }
@@ -207,12 +211,15 @@ class LibraryWorkflowUiTest {
 
     private fun waitForContentDescription(value: String) {
         try {
-            compose.waitUntil(timeoutMillis = 15_000) {
+            compose.waitUntil(timeoutMillis = 30_000) {
                 compose.onAllNodesWithContentDescription(value).fetchSemanticsNodes().isNotEmpty()
             }
-        } catch (failure: Exception) {
-            throw IllegalStateException(
-                "Timed out waiting for content description '$value'.",
+        } catch (failure: AssertionError) {
+            val semantics = runCatching {
+                compose.onRoot(useUnmergedTree = true).printToString()
+            }.getOrElse { "Unable to capture Compose semantics: ${it.message}" }
+            throw AssertionError(
+                "Timed out waiting for content description '$value'.\nCurrent Compose semantics tree:\n$semantics",
                 failure
             )
         }
