@@ -1,11 +1,7 @@
 package io.orrery.android
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -13,17 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import io.orrery.android.data.entity.*
 import io.orrery.android.ui.OrreryViewModel
-import java.time.LocalDate
 
 private data class Destination(val label: String, val route: String, val icon: ImageVector)
 private val destinations = listOf(
@@ -40,6 +34,8 @@ private val destinations = listOf(
 fun OrreryApp(vm: OrreryViewModel) {
     val nav = rememberNavController()
     val currentEntry by nav.currentBackStackEntryAsState()
+    val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 640
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -57,8 +53,10 @@ fun OrreryApp(vm: OrreryViewModel) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { nav.navigate("settings") }) {
-                        Icon(Icons.Default.Settings, contentDescription = "System settings")
+                    if (!useNavigationRail) {
+                        IconButton(onClick = { nav.navigate("settings") { launchSingleTop = true } }) {
+                            Icon(Icons.Default.Settings, contentDescription = "System settings")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -67,30 +65,59 @@ fun OrreryApp(vm: OrreryViewModel) {
             )
         },
         bottomBar = {
-            NavigationBar {
-                destinations.take(5).forEach { item ->
-                    NavigationBarItem(
-                        selected = currentEntry?.destination?.route == item.route,
-                        onClick = { nav.navigate(item.route) { launchSingleTop = true } },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
-                    )
+            if (!useNavigationRail) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    destinations.take(5).forEach { item ->
+                        NavigationBarItem(
+                            selected = currentEntry?.destination?.route == item.route,
+                            onClick = { nav.navigate(item.route) { launchSingleTop = true } },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) }
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            NavHost(navController = nav, startDestination = "dashboard", modifier = Modifier.weight(1f)) {
-                composable("dashboard") { DashboardScreen(vm) }
-                composable("books") { BooksScreen(vm) }
-                composable("members") { MembersScreen(vm) }
-                composable("loans") { LoansScreen(vm) }
-                composable("reports") { ReportsScreen(vm) }
-                composable("settings") { SettingsScreen(vm) }
+        Row(Modifier.padding(padding).fillMaxSize()) {
+            if (useNavigationRail) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    header = { Spacer(Modifier.height(8.dp)) }
+                ) {
+                    destinations.forEach { item ->
+                        NavigationRailItem(
+                            selected = currentEntry?.destination?.route == item.route,
+                            onClick = { nav.navigate(item.route) { launchSingleTop = true } },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) },
+                            alwaysShowLabel = true
+                        )
+                    }
+                }
             }
-            val message by vm.message.collectAsState()
-            if (message.isNotEmpty()) {
-                Snackbar(Modifier.padding(12.dp), action = { TextButton(onClick = { vm.message.value = "" }) { Text("Dismiss") } }) { Text(message) }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                NavHost(
+                    navController = nav,
+                    startDestination = "dashboard",
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
+                    composable("dashboard") { DashboardScreen(vm) }
+                    composable("books") { BooksScreen(vm) }
+                    composable("members") { MembersScreen(vm) }
+                    composable("loans") { LoansScreen(vm) }
+                    composable("reports") { ReportsScreen(vm) }
+                    composable("settings") { SettingsScreen(vm) }
+                }
+                val message by vm.message.collectAsState()
+                if (message.isNotEmpty()) {
+                    Snackbar(
+                        Modifier.padding(12.dp),
+                        action = {
+                            TextButton(onClick = { vm.message.value = "" }) { Text("Dismiss") }
+                        }
+                    ) { Text(message) }
+                }
             }
         }
     }
