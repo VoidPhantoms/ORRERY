@@ -123,4 +123,8 @@
 .accent-rose .button.primary { -fx-background-color: #AD3C5A; -fx-border-color: #AD3C5A; }
 .accent-rose .nav-button.nav-active { -fx-border-color: #AD3C5A; -fx-text-fill: #FFB3B6; }
 .accent-rose .default-color0.chart-series-line { -fx-stroke: #AD3C5A; }
+.table-view .table-cell.mono-cell {
+    -fx-font-family: "JetBrains Mono", "Consolas", "DejaVu Sans Mono", monospace;
+    -fx-font-size: 12px;
+}
 .metric-tile:hover { -fx-border-color: #5A5158; }
