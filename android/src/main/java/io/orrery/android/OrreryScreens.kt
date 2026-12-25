@@ -337,7 +337,6 @@ fun MembersScreen(vm: OrreryViewModel) {
                         Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surface)
                             .clickable { editing = member }
-                            .semantics(mergeDescendants = true) { contentDescription = "Edit student ${member.fullName}" }
                             .padding(horizontal = 10.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -349,6 +348,10 @@ fun MembersScreen(vm: OrreryViewModel) {
                         Text(member.phone.ifBlank { "—" }, Modifier.weight(0.9f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                         Text(member.activeLoans.toString(), Modifier.weight(0.75f), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
                         Text(if (member.active) "ACTIVE" else "INACTIVE", Modifier.weight(0.7f), style = MaterialTheme.typography.labelSmall, color = if (member.active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, maxLines = 1)
+                        TextButton(
+                            modifier = Modifier.semantics { contentDescription = "Edit student ${member.fullName}" },
+                            onClick = { editing = member }
+                        ) { Text("Edit") }
                         TextButton(modifier = Modifier.semantics { contentDescription = if (member.active) "Archive ${member.fullName}" else "Restore ${member.fullName}" }, enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
                             Text(if (member.active) "Archive" else "Restore")
                         }
@@ -363,19 +366,23 @@ fun MembersScreen(vm: OrreryViewModel) {
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(
-                                Modifier.weight(1f)
-                                    .clickable { editing = member }
-                                    .semantics(mergeDescendants = true) { contentDescription = "Edit student ${member.fullName}" },
+                                Modifier.weight(1f).clickable { editing = member },
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(member.fullName, fontWeight = FontWeight.Bold)
                                 Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                                 Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                                 if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                                Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Tap details or Edit to update", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(modifier = Modifier.semantics { contentDescription = if (member.active) "Archive ${member.fullName}" else "Restore ${member.fullName}" }, enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
-                                Text(if (member.active) "Archive" else "Restore")
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
+                                TextButton(
+                                    modifier = Modifier.semantics { contentDescription = "Edit student ${member.fullName}" },
+                                    onClick = { editing = member }
+                                ) { Text("Edit") }
+                                TextButton(modifier = Modifier.semantics { contentDescription = if (member.active) "Archive ${member.fullName}" else "Restore ${member.fullName}" }, enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
+                                    Text(if (member.active) "Archive" else "Restore")
+                                }
                             }
                         }
                     }
