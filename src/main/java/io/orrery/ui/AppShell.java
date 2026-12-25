@@ -1207,6 +1207,19 @@ public final class AppShell extends BorderPane {
         TableColumn<T, String> column = new TableColumn<>(heading);
         column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyStringWrapper(
                 value.apply(cell.getValue())));
+        if (List.of("ISBN", "LOAN", "STUDENT ID", "ID", "ISSUED", "DUE", "RETURNED",
+                "FINE", "PAID", "BALANCE", "DATE").contains(heading)) {
+            column.setCellFactory(ignored -> new javafx.scene.control.TableCell<>() {
+                {
+                    getStyleClass().add("mono-cell");
+                }
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty ? null : item);
+                }
+            });
+        }
         column.setPrefWidth(width);
         column.setMinWidth(Math.min(64, width));
         column.setSortable(false);
