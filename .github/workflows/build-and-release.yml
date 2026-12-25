@@ -137,7 +137,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Create native desktop app bundle
+      - name: Smoke-test packaged desktop runtime on Linux
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
@@ -182,15 +183,6 @@ jobs:
           fi
           tar -tzf dist-app-image/*.tar.gz >/dev/null
 
-      - name: Upload desktop app bundle
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: desktop-app-bundle-${{ matrix.id }}
-          path: dist-app-image/*.tar.gz
-          if-no-files-found: error
-          retention-days: 14
-          compression-level: 0
-
   android:
     name: Android · APK and AAB
     runs-on: ubuntu-24.04
@@ -227,15 +219,13 @@ jobs:
 
       - name: Build debug APK
         shell: bash
-        run: bash .github/scripts/gradle-retry.sh :android:assembleDebug :android:bundleDebug
+        run: bash .github/scripts/gradle-retry.sh :android:assembleDebug
 
       - name: Publish installable Android debug builds
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: orrery-android-debug-build
-          path: |
-            android/build/outputs/apk/debug/*.apk
-            android/build/outputs/bundle/debug/*.aab
+          path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -342,15 +332,6 @@ jobs:
           fi
           cp "${DEBUG_APKS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-debug.apk"
 
-          DEBUG_AAB_DIR="android/build/outputs/bundle/debug"
-          mapfile -t DEBUG_AABS < <(find "$DEBUG_AAB_DIR" -type f -name '*.aab' -print | sort)
-          if (( ${#DEBUG_AABS[@]} != 1 )); then
-            echo "::error::Expected exactly one debug Android App Bundle under $DEBUG_AAB_DIR; found ${#DEBUG_AABS[@]}."
-            printf '  %s\n' "${DEBUG_AABS[@]}"
-            exit 1
-          fi
-          cp "${DEBUG_AABS[0]}" "android-dist/ORRERY-Android-v${APP_VERSION}-debug.aab"
-
           RELEASE_APK_DIR="android/build/outputs/apk/release"
           RELEASE_AAB_DIR="android/build/outputs/bundle/release"
           RELEASE_APKS=()
@@ -377,8 +358,8 @@ jobs:
               echo "Application: ORRERY"
               echo "Version: ${APP_VERSION}"
               echo "Release signing: not configured"
-              echo "Distributions: debug APK and debug AAB only"
-              echo "The debug APK is for direct testing; it is not a Play Store release."
+              echo "Distribution: debug APK only"
+              echo "The debug APK is for direct testing; it is not a Play Store release. A signed release AAB is produced only when release-signing secrets are configured."
             } > android-dist/BUILD-INFO.txt
           else
             echo "::error::Incomplete release outputs. Expected both a release APK and AAB, found ${#RELEASE_APKS[@]} APK(s) and ${#RELEASE_AABS[@]} AAB(s)."
@@ -421,24 +402,6 @@ jobs:
         with:
           name: native-macos
           path: incoming/native-macos
-
-      - name: Download Linux app bundle
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: desktop-app-bundle-linux
-          path: incoming/desktop-app-bundle-linux
-
-      - name: Download Windows app bundle
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: desktop-app-bundle-windows
-          path: incoming/desktop-app-bundle-windows
-
-      - name: Download macOS app bundle
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: desktop-app-bundle-macos
-          path: incoming/desktop-app-bundle-macos
 
       - name: Assemble and verify distribution archive
         shell: bash
