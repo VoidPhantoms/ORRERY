@@ -419,12 +419,25 @@ fun LoansScreen(vm: OrreryViewModel) {
     var issueDialog by remember { mutableStateOf(false) }
     var fineTarget by remember { mutableStateOf<LoanRow?>(null) }
     val loans by vm.loans.collectAsState()
+    val allLoans by vm.reportLoans.collectAsState()
     val query by vm.loanSearchQuery.collectAsState()
+    var filter by remember { mutableStateOf("All") }
     val wide = LocalConfiguration.current.screenWidthDp >= 840
     val today = remember { LocalDate.now().toString() }
-    val active = loans.filter { it.returnedOn == null }
-    val overdue = active.filter { runCatching { LocalDate.parse(it.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false) }
-    val totalFine = loans.sumOf { if (it.returnedOn == null) it.outstandingFinePaise else it.finePaise }
+    val isOverdue: (LoanRow) -> Boolean = { loan ->
+        loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false)
+    }
+    val active = allLoans.filter { it.returnedOn == null }
+    val overdue = active.filter(isOverdue)
+    val totalFine = allLoans.sumOf { if (it.returnedOn == null) it.outstandingFinePaise else it.finePaise }
+    val visibleLoans = remember(loans, filter, today) {
+        when (filter) {
+            "On loan" -> loans.filter { it.returnedOn == null && !isOverdue(it) }
+            "Overdue" -> loans.filter(isOverdue)
+            "Returned" -> loans.filter { it.returnedOn != null }
+            else -> loans
+        }
+    }
     Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Circulation", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Issue, renew and return books with automatic due dates and fines", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -439,6 +452,11 @@ fun LoansScreen(vm: OrreryViewModel) {
             OutlinedTextField(query, onValueChange = vm::setLoanSearchQuery, label = { Text("Search title, student, ID or class…") },
                 leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.weight(1f), singleLine = true)
             Button(onClick = { issueDialog = true }, shape = ActionPillShape) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue a book") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("All", "On loan", "Overdue", "Returned").forEach { state ->
+                FilterChip(selected = filter == state, onClick = { filter = state }, label = { Text(state) })
+            }
         }
         if (wide) {
             Row(
@@ -457,8 +475,8 @@ fun LoansScreen(vm: OrreryViewModel) {
                 Spacer(Modifier.width(126.dp))
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                items(loans, key = { it.id }) { loan ->
-                    val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false)
+                items(visibleLoans, key = { it.id }) { loan ->
+                    val isOverdue = isOverdue(loan)
                     val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
                     Row(
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 9.dp, vertical = 9.dp),
@@ -496,14 +514,14 @@ fun LoansScreen(vm: OrreryViewModel) {
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(loans, key = { it.id }) { loan ->
+                items(visibleLoans, key = { it.id }) { loan ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(loan.bookTitle, fontWeight = FontWeight.Bold)
                             Text(loan.memberName, style = MaterialTheme.typography.bodyMedium)
                             Text("${loan.className} · Section ${loan.section}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                             Text("Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
-                            val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false)
+                            val isOverdue = isOverdue(loan)
                             val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
                             if (shownFine > 0) Text(
                                 "${if (loan.returnedOn == null) "Accrued fine" else "Fine"} · ${String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0)}",
