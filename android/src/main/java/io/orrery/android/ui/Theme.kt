@@ -1,9 +1,11 @@
 package io.orrery.android.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 private val Canvas = Color(0xFF111113)
 private val SurfaceLow = Color(0xFF18181B)
@@ -77,5 +79,16 @@ fun OrreryTheme(theme: String = "system", accent: String = "crimson", content: @
             onError = Color.White
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = Typography(),
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(8.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(24.dp)
+        ),
+        content = content
+    )
 }
