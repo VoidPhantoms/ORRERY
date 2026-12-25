@@ -440,6 +440,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          artifact_ids="$(gh api --paginate --jq '.artifacts[]
+            | select(.name == "android-instrumentation-results"
+              or (.name | startswith("desktop-app-bundle-")))
+            | .id' "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100")"
           removed=0
           while IFS= read -r artifact_id; do
             [[ -n "$artifact_id" ]] || continue
@@ -452,12 +456,7 @@ jobs:
               echo "$response" >&2
               exit 1
             fi
-          done < <(
-            gh api --paginate --jq '.artifacts[]
-              | select(.name == "android-instrumentation-results"
-                or (.name | startswith("desktop-app-bundle-")))
-              | .id' "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100"
-          )
+          done <<< "$artifact_ids"
           echo "::notice::Removed ${removed} redundant artifact(s); native installers and Android APK artifacts were preserved."
 
   release:
