@@ -49,7 +49,14 @@ fun OrreryApp(vm: OrreryViewModel) {
                             contentDescription = "ORRERY library logo",
                             modifier = Modifier.size(40.dp)
                         )
-                        Text("ORRERY", fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("ORRERY", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Library workspace · Offline ready",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -70,7 +77,11 @@ fun OrreryApp(vm: OrreryViewModel) {
                     destinations.take(5).forEach { item ->
                         NavigationBarItem(
                             selected = currentEntry?.destination?.route == item.route,
-                            onClick = { nav.navigate(item.route) { launchSingleTop = true } },
+                            onClick = { nav.navigate(item.route) {
+                                popUpTo(nav.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            } },
                             icon = { Icon(item.icon, contentDescription = item.label) },
                             label = { Text(item.label) }
                         )
@@ -83,14 +94,29 @@ fun OrreryApp(vm: OrreryViewModel) {
             if (useNavigationRail) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    header = { Spacer(Modifier.height(8.dp)) }
+                    header = {
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp, bottom = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.orrery_logo),
+                                contentDescription = "ORRERY library logo",
+                                modifier = Modifier.size(44.dp)
+                            )
+                        }
+                    }
                 ) {
                     destinations.forEach { item ->
                         NavigationRailItem(
                             selected = currentEntry?.destination?.route == item.route,
-                            onClick = { nav.navigate(item.route) { launchSingleTop = true } },
+                            onClick = { nav.navigate(item.route) {
+                                popUpTo(nav.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            } },
                             icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label) },
+                            label = { Text(item.label, maxLines = 1) },
                             alwaysShowLabel = true
                         )
                     }

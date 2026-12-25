@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+
+private val ActionPillShape = RoundedCornerShape(999.dp)
 
 @Composable
 fun DashboardScreen(vm: OrreryViewModel) {
@@ -181,11 +184,13 @@ fun BooksScreen(vm: OrreryViewModel) {
     val books by vm.books.collectAsState()
     val query by vm.bookSearchQuery.collectAsState()
     val includeArchived by vm.includeArchivedBooks.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Catalogue", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Search titles, check copy availability and maintain your collection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(value = query, onValueChange = vm::setBookSearchQuery, label = { Text("Search catalogue") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { adding = true }) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add book") }
+            Button(onClick = { adding = true }, shape = ActionPillShape) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add book") }
             FilterChip(selected = includeArchived, onClick = { vm.setIncludeArchivedBooks(!includeArchived) }, label = { Text("Include archived") })
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,7 +253,7 @@ fun MembersScreen(vm: OrreryViewModel) {
         OutlinedTextField(value = query, onValueChange = vm::setMemberSearchQuery, label = { Text("Search students, class or section") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { adding = true }) { Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Register student") }
+            Button(onClick = { adding = true }, shape = ActionPillShape) { Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Register student") }
             FilterChip(selected = includeInactive, onClick = { vm.setIncludeInactiveMembers(!includeInactive) }, label = { Text("Include archived") })
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,9 +322,11 @@ fun LoansScreen(vm: OrreryViewModel) {
     var issueDialog by remember { mutableStateOf(false) }
     val loans by vm.loans.collectAsState()
     val query by vm.loanSearchQuery.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Circulation", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Issue, return and renew books. Student class and section are retained in each loan record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(query, onValueChange = vm::setLoanSearchQuery, label = { Text("Search circulation") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Button(onClick = { issueDialog = true }, modifier = Modifier.padding(vertical = 8.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue book") }
+        Button(onClick = { issueDialog = true }, modifier = Modifier.padding(vertical = 8.dp), shape = ActionPillShape) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue book") }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(loans) { loan ->
                 Card(Modifier.fillMaxWidth()) {
@@ -412,14 +419,14 @@ fun ReportsScreen(vm: OrreryViewModel) {
                 books.forEach { book -> add(listOf(book.isbn, book.title, book.author, book.category, book.totalCopies.toString(), book.availableCopies.toString(), if (book.archived) "Archived" else "Active")) }
             }
             shareCsv("orrery-inventory.csv", rows)
-        }) { Text("Export inventory CSV") }
+        }, shape = ActionPillShape) { Text("Export inventory CSV") }
         Button(onClick = {
             val rows = buildList {
                 add(listOf("Book", "Student", "Class", "Section", "Student ID", "Issued", "Due", "Returned"))
                 loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberCode, loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
             }
             shareCsv("orrery-circulation.csv", rows)
-        }) { Text("Export circulation CSV") }
+        }, shape = ActionPillShape) { Text("Export circulation CSV") }
     }
 }
 
@@ -501,7 +508,7 @@ fun SettingsScreen(vm: OrreryViewModel) {
                 renewalLimit == null -> vm.message.value = "Enter a whole number for the renewal limit"
                 else -> vm.saveSettings(days, fine, renewalLimit, theme, accent)
             }
-        }) { Text("Save settings") }
+        }, shape = ActionPillShape) { Text("Save settings") }
         HorizontalDivider()
         Text("Reminders", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

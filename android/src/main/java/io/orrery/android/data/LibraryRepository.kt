@@ -176,7 +176,7 @@ class LibraryRepository(private val database: OrreryDatabase) {
         require(dailyFinePaise in 0..1_000_000) { "Fine rate must be between ₹0 and ₹10,000 per day" }
         require(renewals in 0..10) { "Renewal limit must be between 0 and 10" }
         require(theme in setOf("dark", "light", "system")) { "Choose a supported appearance" }
-        require(accent in setOf("teal", "cyan", "amber", "rose")) { "Choose a supported accent colour" }
+        require(LibraryValidation.isSupportedAccent(accent)) { "Choose a supported accent colour" }
         database.withTransaction {
             dao.insertSetting(Setting("loan_days", loanDays.toString()))
             dao.insertSetting(Setting("fine_per_day_paise", dailyFinePaise.toString()))
