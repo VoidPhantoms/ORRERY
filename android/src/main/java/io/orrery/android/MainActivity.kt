@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-            OrreryTheme(settings["theme"] ?: "dark", settings["accent"] ?: "teal") {
+            OrreryTheme(settings["theme"] ?: "dark", settings["accent"] ?: "crimson") {
                 OrreryApp(vm)
             }
         }
