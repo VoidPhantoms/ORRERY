@@ -101,7 +101,7 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('fine_per_day_paise','500')")
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('max_renewals','1')")
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('theme','dark')")
-            db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('accent','teal')")
+            db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('accent','crimson')")
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('notifications_enabled','false')")
             for (book in envelope.books) {
                 db.execSQL("INSERT OR REPLACE INTO books(isbn,title,author,publisher,category,shelf,total_copies,cover_path,archived) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -225,7 +225,7 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             }
         }
         envelope.settings["theme"]?.let { require(it in setOf("dark", "light", "system")) { "Invalid theme in backup" } }
-        envelope.settings["accent"]?.let { require(it in setOf("teal", "cyan", "amber", "rose")) { "Invalid accent in backup" } }
+        envelope.settings["accent"]?.let { require(it in setOf("crimson", "teal", "cyan", "amber", "rose")) { "Invalid accent in backup" } }
         envelope.settings["notifications_enabled"]?.let {
             require(it == "true" || it == "false") { "Invalid notification setting in backup" }
         }
