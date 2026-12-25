@@ -639,6 +639,9 @@ fun ReportsScreen(vm: OrreryViewModel) {
     val scope = rememberCoroutineScope()
     val loans by vm.reportLoans.collectAsState()
     val books by vm.reportBooks.collectAsState()
+    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    var reportType by remember { mutableStateOf("Inventory") }
+
     fun shareCsv(name: String, rows: List<List<String>>) {
         scope.launch {
             runCatching { exportCsv(context, name, ReportCsvExporter.encode(rows)) }
@@ -646,41 +649,137 @@ fun ReportsScreen(vm: OrreryViewModel) {
                 .onFailure { vm.message.value = it.message ?: "Unable to export CSV" }
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Exports include the full library, not just the current search results.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = {
-            val rows = buildList {
-                add(listOf("ISBN", "Title", "Author", "Category", "Copies", "Available", "Status"))
-                books.forEach { book -> add(listOf(book.isbn, book.title, book.author, book.category, book.totalCopies.toString(), book.availableCopies.toString(), if (book.archived) "Archived" else "Active")) }
-            }
-            shareCsv("orrery-inventory.csv", rows)
-        }, shape = ActionPillShape) { Text("Export inventory CSV") }
-        Button(onClick = {
-            val rows = buildList {
-                add(listOf("Book", "Student", "Class", "Section", "Student ID", "Issued", "Due", "Returned"))
-                loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberCode, loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
-            }
-            shareCsv("orrery-circulation.csv", rows)
-        }, shape = ActionPillShape) { Text("Export circulation CSV") }
-        Button(onClick = {
-            val rows = buildList {
-                add(listOf("Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"))
-                loans.forEach { loan ->
-                    val assessedFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
-                    if (assessedFine > 0) {
-                        val paid = (assessedFine - loan.outstandingFinePaise).coerceAtLeast(0)
-                        add(listOf(
-                            loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
-                            String.format(java.util.Locale.ROOT, "%.2f", assessedFine / 100.0),
-                            String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
-                            String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0)
-                        ))
-                    }
+
+    val headers = when (reportType) {
+        "Circulation" -> listOf("LOAN", "TITLE", "STUDENT", "CLASS", "ISSUED", "DUE", "RETURNED", "STATE")
+        "Overdue" -> listOf("LOAN", "TITLE", "STUDENT", "CLASS", "DUE", "FINE", "STATE")
+        "Fines" -> listOf("LOAN", "TITLE", "STUDENT", "CLASS", "FINE", "PAID", "OUTSTANDING")
+        else -> listOf("ISBN", "TITLE", "AUTHOR", "PUBLISHER", "CATEGORY", "SHELF", "COPIES", "STATE")
+    }
+    val reportRows: List<List<String>> = when (reportType) {
+        "Circulation" -> loans.map { loan -> listOf(
+            "#${loan.id}", loan.bookTitle, loan.memberName, "${loan.className} · ${loan.section}",
+            loan.issuedOn, loan.dueOn, loan.returnedOn ?: "—",
+            when { loan.returnedOn != null -> "RETURNED"; loan.dueOn < LocalDate.now().toString() -> "OVERDUE"; else -> "ON LOAN" }
+        ) }
+        "Overdue" -> loans.filter { it.returnedOn == null && it.dueOn < LocalDate.now().toString() }.map { loan -> listOf(
+            "#${loan.id}", loan.bookTitle, loan.memberName, "${loan.className} · ${loan.section}",
+            loan.dueOn, String.format(java.util.Locale.ROOT, "₹%.2f", loan.outstandingFinePaise / 100.0), "OVERDUE"
+        ) }
+        "Fines" -> loans.mapNotNull { loan ->
+            val fine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+            if (fine <= 0) null else listOf(
+                "#${loan.id}", loan.bookTitle, loan.memberName, "${loan.className} · ${loan.section}",
+                String.format(java.util.Locale.ROOT, "₹%.2f", fine / 100.0),
+                String.format(java.util.Locale.ROOT, "₹%.2f", (loan.finePaise - loan.outstandingFinePaise).coerceAtLeast(0) / 100.0),
+                String.format(java.util.Locale.ROOT, "₹%.2f", loan.outstandingFinePaise / 100.0)
+            )
+        }
+        else -> books.map { book -> listOf(
+            book.isbn, book.title, book.author, book.publisher, book.category, book.shelf,
+            "${book.availableCopies} / ${book.totalCopies}", if (book.archived) "ARCHIVED" else "ACTIVE"
+        ) }
+    }
+
+    val exportName = when (reportType) {
+        "Circulation" -> "orrery-circulation.csv"
+        "Overdue" -> "orrery-overdue.csv"
+        "Fines" -> "orrery-fines.csv"
+        else -> "orrery-inventory.csv"
+    }
+    val weights = when (reportType) {
+        "Circulation" -> listOf(0.45f, 1.25f, 1.0f, 0.8f, 0.8f, 0.8f, 0.8f, 0.7f)
+        "Overdue" -> listOf(0.45f, 1.35f, 1.05f, 0.8f, 0.85f, 0.8f, 0.65f)
+        "Fines" -> listOf(0.45f, 1.3f, 1.0f, 0.8f, 0.75f, 0.75f, 0.85f)
+        else -> listOf(1.15f, 1.8f, 1.25f, 1.25f, 0.9f, 0.65f, 0.75f, 0.7f)
+    }
+
+    if (wide) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text("Operational reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Live operational datasets · shareable UTF-8 CSV", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(999.dp)) {
+                    Text("${reportRows.size} rows", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
-            shareCsv("orrery-fines.csv", rows)
-        }, shape = ActionPillShape) { Text("Export fines CSV") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Inventory", "Circulation", "Overdue", "Fines").forEach { type ->
+                    FilterChip(selected = reportType == type, onClick = { reportType = type }, label = { Text(type) })
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = { shareCsv(exportName, listOf(headers) + reportRows) }, shape = ActionPillShape) {
+                    Icon(Icons.Default.FileDownload, contentDescription = null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Export CSV")
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 9.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                headers.forEachIndexed { index, header ->
+                    Text(header, Modifier.weight(weights[index]), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                items(reportRows) { row ->
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 9.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        row.forEachIndexed { index, value ->
+                            Text(value, Modifier.weight(weights[index]), style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    value == "OVERDUE" -> MaterialTheme.colorScheme.error
+                                    value == "RETURNED" || value == "ACTIVE" -> MaterialTheme.colorScheme.tertiary
+                                    value.startsWith("₹") -> MaterialTheme.colorScheme.secondary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                }
+                if (reportRows.isEmpty()) item { EmptyTableState("No records in this report") }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Exports include the full library, not just the current search results.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = {
+                val rows = buildList {
+                    add(listOf("ISBN", "Title", "Author", "Category", "Copies", "Available", "Status"))
+                    books.forEach { book -> add(listOf(book.isbn, book.title, book.author, book.category, book.totalCopies.toString(), book.availableCopies.toString(), if (book.archived) "Archived" else "Active")) }
+                }
+                shareCsv("orrery-inventory.csv", rows)
+            }, shape = ActionPillShape) { Text("Export inventory CSV") }
+            Button(onClick = {
+                val rows = buildList {
+                    add(listOf("Book", "Student", "Class", "Section", "Student ID", "Issued", "Due", "Returned"))
+                    loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberCode, loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
+                }
+                shareCsv("orrery-circulation.csv", rows)
+            }, shape = ActionPillShape) { Text("Export circulation CSV") }
+            Button(onClick = {
+                val rows = buildList {
+                    add(listOf("Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"))
+                    loans.forEach { loan ->
+                        val assessedFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+                        if (assessedFine > 0) {
+                            val paid = (loan.finePaise - loan.outstandingFinePaise).coerceAtLeast(0)
+                            add(listOf(
+                                loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
+                                String.format(java.util.Locale.ROOT, "%.2f", assessedFine / 100.0),
+                                String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
+                                String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0)
+                            ))
+                        }
+                    }
+                }
+                shareCsv("orrery-fines.csv", rows)
+            }, shape = ActionPillShape) { Text("Export fines CSV") }
+        }
     }
 }
 
