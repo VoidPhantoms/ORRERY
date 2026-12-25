@@ -453,7 +453,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
                 add(listOf("Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"))
                 loans.filter { it.finePaise > 0 }.forEach { loan ->
                     val paid = (loan.finePaise - loan.outstandingFinePaise).coerceAtLeast(0)
-                    rows.add(listOf(
+                    add(listOf(
                         loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
                         String.format(java.util.Locale.ROOT, "%.2f", loan.finePaise / 100.0),
                         String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
