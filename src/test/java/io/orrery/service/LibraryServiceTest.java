@@ -142,6 +142,8 @@ class LibraryServiceTest {
         service.saveSettings(30, "2.50", 2, "light");
         assertEquals("30", service.settings().get("loan_days"));
         assertEquals("250", service.settings().get("fine_per_day_paise"));
+        assertEquals("crimson", service.settings().get("accent"));
+        assertThrows(IllegalArgumentException.class, () -> service.saveSettings(14, "5", 1, "dark", "neon"));
     }
 
     @Test
