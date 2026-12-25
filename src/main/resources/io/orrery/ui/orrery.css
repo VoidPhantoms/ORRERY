@@ -139,3 +139,18 @@
 .table-view .table-cell.status-ok { -fx-text-fill: #74D8BD; }
 .table-view .table-cell.status-error { -fx-text-fill: #FFB4AB; }
 .metric-tile:hover { -fx-border-color: #5A5158; }
+
+/* Compact circulation summary chips, aligned with the supplied ORRERY reference. */
+.status-chip {
+    -fx-background-color: #1E1E22;
+    -fx-border-color: #2E2E34;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-padding: 5 10;
+    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+}
+.status-chip-brass { -fx-text-fill: #FFC640; -fx-border-color: #725B20; }
+.status-chip-alert { -fx-text-fill: #FFB3B6; -fx-border-color: #7A2638; }
+.status-chip-neutral { -fx-text-fill: #ADAAAD; }

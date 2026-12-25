@@ -342,6 +342,20 @@ fun LoansScreen(vm: OrreryViewModel) {
                         Text(loan.memberName, style = MaterialTheme.typography.bodyMedium)
                         Text("${loan.className} · Section ${loan.section}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         Text("Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
+                        val isOverdue = loan.returnedOn == null && runCatching { LocalDate.parse(loan.dueOn).isBefore(LocalDate.now()) }.getOrDefault(false)
+                        val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+                        if (shownFine > 0) {
+                            Text(
+                                "Fine ${String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isOverdue) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            when { loan.returnedOn != null -> "RETURNED"; isOverdue -> "OVERDUE"; else -> "ON LOAN" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when { loan.returnedOn != null -> MaterialTheme.colorScheme.tertiary; isOverdue -> MaterialTheme.colorScheme.secondary; else -> MaterialTheme.colorScheme.primary }
+                        )
                         if (loan.returnedOn == null) Row {
                             TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
                             TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
@@ -434,6 +448,21 @@ fun ReportsScreen(vm: OrreryViewModel) {
             }
             shareCsv("orrery-circulation.csv", rows)
         }, shape = ActionPillShape) { Text("Export circulation CSV") }
+        Button(onClick = {
+            val rows = buildList {
+                add(listOf("Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"))
+                loans.filter { it.finePaise > 0 }.forEach { loan ->
+                    val paid = (loan.finePaise - loan.outstandingFinePaise).coerceAtLeast(0)
+                    rows.add(listOf(
+                        loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
+                        String.format(java.util.Locale.ROOT, "%.2f", loan.finePaise / 100.0),
+                        String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
+                        String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0)
+                    ))
+                }
+            }
+            shareCsv("orrery-fines.csv", rows)
+        }, shape = ActionPillShape) { Text("Export fines CSV") }
     }
 }
 

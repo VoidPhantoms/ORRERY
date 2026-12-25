@@ -603,10 +603,26 @@ public final class AppShell extends BorderPane {
         table.getColumns().add(column("ISSUED", loan -> loan.issuedOn().toString(), 105));
         table.getColumns().add(column("DUE", loan -> loan.dueOn().toString(), 105));
         table.getColumns().add(column("RETURNED", loan -> loan.returnedOn() == null ? "—" : loan.returnedOn().toString(), 105));
-        table.getColumns().add(column("FINE", loan -> money(loan.finePaise()), 82));
+        table.getColumns().add(column("FINE", loan -> money(loan.active() ? loan.outstandingFinePaise() : loan.finePaise()), 82));
         table.getColumns().add(column("STATE", loan -> loan.active()
                 ? loan.overdue(service.today()) ? "OVERDUE" : "ON LOAN" : "RETURNED", 100));
         VBox page = pageHeading("Circulation", "Issue, renew and return books with automatic due dates and fines", tools, table);
+        HBox circulationSummary = new HBox(8);
+        circulationSummary.setAlignment(Pos.CENTER_RIGHT);
+        Label onLoanChip = circulationChip("0 On loan", "status-chip-brass");
+        Label overdueChip = circulationChip("0 Overdue", "status-chip-alert");
+        Label finesChip = circulationChip("₹0.00 Fines", "status-chip-neutral");
+        circulationSummary.getChildren().addAll(onLoanChip, overdueChip, finesChip);
+        page.getChildren().add(1, circulationSummary);
+        runTask(() -> service.loans("All", ""), allLoans -> {
+            LocalDate today = service.today();
+            long overdueCount = allLoans.stream().filter(loan -> loan.overdue(today)).count();
+            long activeCount = allLoans.stream().filter(Loan::active).count();
+            long fineTotal = allLoans.stream().mapToLong(Loan::outstandingFinePaise).sum();
+            onLoanChip.setText((activeCount - overdueCount) + " On loan");
+            overdueChip.setText(overdueCount + " Overdue");
+            finesChip.setText(money(fineTotal) + " Fines");
+        });
         Runnable refresh = () -> loadLoans(search, filter, table);
         search.textProperty().addListener((observable, oldValue, newValue) -> refresh.run());
         filter.valueProperty().addListener((observable, oldValue, newValue) -> refresh.run());
@@ -1144,6 +1160,12 @@ public final class AppShell extends BorderPane {
         page.getChildren().add(body);
         VBox.setVgrow(body, Priority.ALWAYS);
         return page;
+    }
+
+    private static Label circulationChip(String text, String semanticClass) {
+        Label chip = new Label(text);
+        chip.getStyleClass().addAll("status-chip", semanticClass);
+        return chip;
     }
 
     private VBox panel(String heading, String description) {
