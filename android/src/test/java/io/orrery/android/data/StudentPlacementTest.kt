@@ -21,4 +21,16 @@ class StudentPlacementTest {
             LibraryValidation.requiredStudentPlacement("A".repeat(41), "Section")
         }
     }
+
+    @Test
+    fun trimsOptionalFieldsAndEnforcesLengths() {
+        assertEquals("Aarav Sharma", LibraryValidation.requiredText(" Aarav Sharma ", "Student name", 120))
+        assertEquals("student@example.org", LibraryValidation.optionalText(" student@example.org ", "Email", 254))
+        assertThrows(IllegalArgumentException::class.java) {
+            LibraryValidation.requiredText(" ", "Student name", 120)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LibraryValidation.optionalText("x".repeat(41), "Phone", 40)
+        }
+    }
 }

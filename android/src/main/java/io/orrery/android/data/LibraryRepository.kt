@@ -52,16 +52,17 @@ class LibraryRepository(private val database: OrreryDatabase) {
     suspend fun saveMember(member: Member) {
         val code = member.memberCode.trim().uppercase()
         require(code.matches(Regex("[A-Z0-9][A-Z0-9._-]{1,39}"))) { "Member ID must be 2–40 letters, numbers, dots, underscores, or hyphens" }
-        require(member.fullName.trim().isNotEmpty()) { "Student name is required" }
+        val fullName = LibraryValidation.requiredText(member.fullName, "Student name", 120)
         val className = LibraryValidation.requiredStudentPlacement(member.className, "Class")
         val section = LibraryValidation.requiredStudentPlacement(member.section, "Section")
-        require(member.email.isBlank() || Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(member.email)) { "Enter a valid email address" }
+        val email = LibraryValidation.optionalText(member.email, "Email", 254)
+        val phone = LibraryValidation.optionalText(member.phone, "Phone", 40)
+        val details = LibraryValidation.optionalText(member.studentDetails, "Other student details", 500)
+        require(email.isBlank() || Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(email)) { "Enter a valid email address" }
         if (dao.memberCodeCount(code, member.id) > 0) throw IllegalArgumentException("This student ID already exists")
         val clean = member.copy(
-            memberCode = code,
-            fullName = member.fullName.trim(),
-            className = className,
-            section = section
+            memberCode = code, fullName = fullName, email = email, phone = phone,
+            studentDetails = details, className = className, section = section
         )
         database.withTransaction {
             if (member.id == 0L) {
@@ -79,9 +80,11 @@ class LibraryRepository(private val database: OrreryDatabase) {
         }
     }
     suspend fun setMemberActive(id: Long, active: Boolean) {
-        if (!active && dao.activeLoanCountForMember(id) > 0) throw IllegalStateException("Return the member's active loans before archiving")
         database.withTransaction {
-            check(dao.setMemberActive(id, active) == 1) { "The selected member no longer exists" }
+            if (!active && dao.activeLoanCountForMember(id) > 0) {
+                throw IllegalStateException("Return the student's active loans before archiving")
+            }
+            check(dao.setMemberActive(id, active) == 1) { "The selected student no longer exists" }
             audit(if (active) "activated" else "archived", "member", id, "")
         }
     }

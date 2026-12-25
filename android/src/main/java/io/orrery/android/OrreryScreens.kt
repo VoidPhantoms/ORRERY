@@ -8,6 +8,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -28,11 +30,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import io.orrery.android.data.entity.*
 import io.orrery.android.data.BackupManager
+import io.orrery.android.data.ReportCsvExporter
 import io.orrery.android.data.OrreryDatabase
 import io.orrery.android.ui.OrreryViewModel
 import kotlinx.coroutines.Dispatchers
@@ -173,37 +177,38 @@ fun BooksScreen(vm: OrreryViewModel) {
     var dialog by remember { mutableStateOf<BookRow?>(null) }
     var adding by remember { mutableStateOf(false) }
     val books by vm.books.collectAsState()
-    val query by vm.searchQuery.collectAsState()
+    val query by vm.bookSearchQuery.collectAsState()
+    val includeArchived by vm.includeArchivedBooks.collectAsState()
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        OutlinedTextField(value = query, onValueChange = vm::setQuery, label = { Text("Search catalogue") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = query, onValueChange = vm::setBookSearchQuery, label = { Text("Search catalogue") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { adding = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Add book") }
-            var archived by remember { mutableStateOf(false) }
-            FilterChip(selected = archived, onClick = { archived = !archived; vm.setIncludeArchived(archived) }, label = { Text("Include archived") })
+            Button(onClick = { adding = true }) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Add book") }
+            FilterChip(selected = includeArchived, onClick = { vm.setIncludeArchivedBooks(!includeArchived) }, label = { Text("Include archived") })
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(books) { book ->
-                Card(onClick = { dialog = book }, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) { Text(book.title, fontWeight = FontWeight.Bold); Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall) }
-                        Text("${book.availableCopies}/${book.totalCopies}")
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f).clickable { dialog = book }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(book.title, fontWeight = FontWeight.Bold)
+                            Text("${book.author} · ${book.isbn}", style = MaterialTheme.typography.bodySmall)
+                            Text("${book.availableCopies}/${book.totalCopies} copies available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (book.archived) Text("Archived · unavailable for new issues", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { vm.archiveBook(book.id, !book.archived) }) { Text(if (book.archived) "Restore" else "Archive") }
                     }
                 }
             }
         }
     }
     if (adding) BookDialog(null) { adding = false; if (it != null) vm.saveBook(it) }
-    dialog?.let { editingBook ->
-        BookDialog(editingBook) { result ->
-            dialog = null
-            if (result != null) vm.saveBook(result)
-        }
-    }
+    dialog?.let { current -> BookDialog(current) { result -> dialog = null; if (result != null) vm.saveBook(result) } }
 }
 
 @Composable
 private fun BookDialog(existing: BookRow?, onClose: (Book?) -> Unit) {
-    var id by remember(existing) { mutableStateOf(existing?.id ?: 0L) }
     var isbn by remember(existing) { mutableStateOf(existing?.isbn ?: "") }
     var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
     var author by remember(existing) { mutableStateOf(existing?.author ?: "") }
@@ -211,55 +216,70 @@ private fun BookDialog(existing: BookRow?, onClose: (Book?) -> Unit) {
     var category by remember(existing) { mutableStateOf(existing?.category ?: "") }
     var shelf by remember(existing) { mutableStateOf(existing?.shelf ?: "") }
     var copies by remember(existing) { mutableStateOf(existing?.totalCopies?.toString() ?: "1") }
-    AlertDialog(
-        onDismissRequest = { onClose(null) },
-        title = { Text(if (id == 0L) "Add book" else "Edit book") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(isbn, { isbn = it }, label = { Text("ISBN") })
-                OutlinedTextField(title, { title = it }, label = { Text("Title") })
-                OutlinedTextField(author, { author = it }, label = { Text("Author") })
-                OutlinedTextField(publisher, { publisher = it }, label = { Text("Publisher") })
-                OutlinedTextField(category, { category = it }, label = { Text("Category") })
-                OutlinedTextField(shelf, { shelf = it }, label = { Text("Shelf") })
-                OutlinedTextField(copies, { copies = it }, label = { Text("Copies") })
-            }
-        },
-        confirmButton = { TextButton(onClick = { onClose(Book(id, isbn, title, author, publisher, category, shelf, copies.toIntOrNull() ?: 0)) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = { onClose(null) }) { Text("Cancel") } }
-    )
+    AlertDialog(onDismissRequest = { onClose(null) }, title = { Text(if (existing == null) "Add book" else "Edit book") }, text = {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(isbn, { isbn = it }, label = { Text("ISBN") }, singleLine = true)
+            OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
+            OutlinedTextField(author, { author = it }, label = { Text("Author") }, singleLine = true)
+            OutlinedTextField(publisher, { publisher = it }, label = { Text("Publisher") }, singleLine = true)
+            OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+            OutlinedTextField(shelf, { shelf = it }, label = { Text("Shelf") }, singleLine = true)
+            OutlinedTextField(copies, { copies = it.filter(Char::isDigit).take(6) }, label = { Text("Copies") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        }
+    }, confirmButton = {
+        TextButton(onClick = { onClose(Book(existing?.id ?: 0L, isbn, title, author, publisher, category, shelf, copies.toIntOrNull() ?: 0)) }) { Text("Save") }
+    }, dismissButton = { TextButton(onClick = { onClose(null) }) { Text("Cancel") } })
 }
 
 @Composable
 fun MembersScreen(vm: OrreryViewModel) {
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MemberRow?>(null) }
+    var archiveTarget by remember { mutableStateOf<MemberRow?>(null) }
     val members by vm.members.collectAsState()
-    val query by vm.searchQuery.collectAsState()
+    val query by vm.memberSearchQuery.collectAsState()
+    val includeInactive by vm.includeInactiveMembers.collectAsState()
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Students", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Student register · class and section are required before borrowing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(query, onValueChange = vm::setQuery, label = { Text("Search students, class or section") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { adding = true }, modifier = Modifier.padding(vertical = 8.dp)) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Register student") }
+        OutlinedTextField(value = query, onValueChange = vm::setMemberSearchQuery, label = { Text("Search students, class or section") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { adding = true }) { Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Register student") }
+            FilterChip(selected = includeInactive, onClick = { vm.setIncludeInactiveMembers(!includeInactive) }, label = { Text("Include archived") })
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(members) { member ->
-                Card(onClick = { editing = member }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(member.fullName, fontWeight = FontWeight.Bold)
-                        Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall)
-                        Text("Tap to edit student details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f).clickable { editing = member }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(member.fullName, fontWeight = FontWeight.Bold)
+                            Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall)
+                            if (!member.active) Text("Archived · cannot borrow", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            Text("Tap details to edit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(enabled = !member.active || member.activeLoans == 0, onClick = { archiveTarget = member }) {
+                            Text(if (member.active) "Archive" else "Restore")
+                        }
                     }
                 }
             }
         }
     }
     if (adding) MemberDialog(existing = null) { adding = false; if (it != null) vm.saveMember(it) }
-    editing?.let { student ->
-        MemberDialog(existing = student) { result ->
-            editing = null
-            if (result != null) vm.saveMember(result)
-        }
+    editing?.let { student -> MemberDialog(existing = student) { result -> editing = null; if (result != null) vm.saveMember(result) } }
+    archiveTarget?.let { student ->
+        AlertDialog(onDismissRequest = { archiveTarget = null },
+            title = { Text(if (student.active) "Archive student?" else "Restore student?") },
+            text = { Text(if (student.active) "This stops new book issues. Borrowing history remains available." else "This makes the student eligible for new issues again.") },
+            confirmButton = {
+                TextButton(onClick = { vm.setMemberActive(student.id, !student.active); archiveTarget = null }) {
+                    Text(if (student.active) "Archive student" else "Restore student")
+                }
+            },
+            dismissButton = { TextButton(onClick = { archiveTarget = null }) { Text("Cancel") } })
     }
 }
 
@@ -272,29 +292,20 @@ private fun MemberDialog(existing: MemberRow?, onClose: (Member?) -> Unit) {
     var email by remember(existing) { mutableStateOf(existing?.email ?: "") }
     var phone by remember(existing) { mutableStateOf(existing?.phone ?: "") }
     var details by remember(existing) { mutableStateOf(existing?.studentDetails ?: "") }
-    AlertDialog(onDismissRequest = { onClose(null) }, title = {
-        Text(if (existing == null) "Register student" else "Edit student")
-    }, text = {
-        Column(
-            Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(code, { code = it }, label = { Text("Student ID / Admission number") })
-            OutlinedTextField(name, { name = it }, label = { Text("Student full name") })
-            OutlinedTextField(className, { className = it }, label = { Text("Class (e.g. Class 8, Nursery)") })
-            OutlinedTextField(section, { section = it }, label = { Text("Section (e.g. A, B)") })
-            OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") })
-            OutlinedTextField(phone, { phone = it }, label = { Text("Phone (optional)") })
-            OutlinedTextField(details, { details = it }, label = { Text("Other student details (optional)") })
+    AlertDialog(onDismissRequest = { onClose(null) }, title = { Text(if (existing == null) "Register student" else "Edit student") }, text = {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(code, { if (it.length <= 40) code = it }, label = { Text("Student ID / Admission number") }, singleLine = true)
+            OutlinedTextField(name, { if (it.length <= 120) name = it }, label = { Text("Student full name") }, singleLine = true)
+            OutlinedTextField(className, { if (it.length <= 40) className = it }, label = { Text("Class (e.g. Class 8, Nursery)") }, singleLine = true)
+            OutlinedTextField(section, { if (it.length <= 40) section = it }, label = { Text("Section (e.g. A, B)") }, singleLine = true)
+            OutlinedTextField(email, { if (it.length <= 254) email = it }, label = { Text("Email (optional)") }, singleLine = true)
+            OutlinedTextField(phone, { if (it.length <= 40) phone = it }, label = { Text("Phone (optional)") }, singleLine = true)
+            OutlinedTextField(details, { if (it.length <= 500) details = it }, label = { Text("Other student details (optional)") })
         }
     }, confirmButton = {
         TextButton(onClick = {
-            onClose(Member(
-                id = existing?.id ?: 0L,
-                memberCode = code, fullName = name, email = email, phone = phone,
-                studentDetails = details, className = className, section = section,
-                active = existing?.active ?: true
-            ))
+            onClose(Member(id = existing?.id ?: 0L, memberCode = code, fullName = name, email = email, phone = phone,
+                studentDetails = details, className = className, section = section, active = existing?.active ?: true))
         }) { Text(if (existing == null) "Save student" else "Save changes") }
     }, dismissButton = { TextButton(onClick = { onClose(null) }) { Text("Cancel") } })
 }
@@ -303,9 +314,9 @@ private fun MemberDialog(existing: MemberRow?, onClose: (Member?) -> Unit) {
 fun LoansScreen(vm: OrreryViewModel) {
     var issueDialog by remember { mutableStateOf(false) }
     val loans by vm.loans.collectAsState()
-    val query by vm.searchQuery.collectAsState()
+    val query by vm.loanSearchQuery.collectAsState()
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        OutlinedTextField(query, onValueChange = vm::setQuery, label = { Text("Search circulation") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, onValueChange = vm::setLoanSearchQuery, label = { Text("Search circulation") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = { issueDialog = true }, modifier = Modifier.padding(vertical = 8.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Issue book") }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(loans) { loan ->
@@ -325,15 +336,14 @@ fun LoansScreen(vm: OrreryViewModel) {
         }
     }
     if (issueDialog) {
-        LaunchedEffect(Unit) { vm.setQuery("") }
         IssueDialog(vm, onClose = { issueDialog = false })
     }
 }
 
 @Composable
 private fun IssueDialog(vm: OrreryViewModel, onClose: () -> Unit) {
-    val books by vm.books.collectAsState()
-    val members by vm.members.collectAsState()
+    val books by vm.issueBooks.collectAsState()
+    val members by vm.issueMembers.collectAsState()
     var selectedBook by remember { mutableStateOf<BookRow?>(null) }
     var selectedMember by remember { mutableStateOf<MemberRow?>(null) }
     var booksExpanded by remember { mutableStateOf(false) }
@@ -381,48 +391,48 @@ private fun IssueDialog(vm: OrreryViewModel, onClose: () -> Unit) {
 @Composable
 fun ReportsScreen(vm: OrreryViewModel) {
     val context = LocalContext.current
-    val loans by vm.loans.collectAsState()
-    val books by vm.books.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scope = rememberCoroutineScope()
+    val loans by vm.reportLoans.collectAsState()
+    val books by vm.reportBooks.collectAsState()
+    fun shareCsv(name: String, rows: List<List<String>>) {
+        scope.launch {
+            runCatching { exportCsv(context, name, ReportCsvExporter.encode(rows)) }
+                .onSuccess { vm.message.value = "CSV export ready to share" }
+                .onFailure { vm.message.value = it.message ?: "Unable to export CSV" }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Button(onClick = { exportCsv(context, "orrery-inventory.csv", "ISBN,Title,Author,Category,Copies,Available\n" + books.joinToString("\n") { "\"${it.isbn}\",\"${it.title}\",\"${it.author}\",\"${it.category}\",${it.totalCopies},${it.availableCopies}" }) }) { Text("Export inventory CSV") }
+        Text("Exports include the full library, not just the current search results.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = {
-            val csv = buildString {
-                append("Book,Student,Class,Section,Student ID,Issued,Due,Returned\n")
-                loans.forEach { loan ->
-                    append(
-                        listOf(
-                            loan.bookTitle,
-                            loan.memberName,
-                            loan.className,
-                            loan.section,
-                            loan.memberId.toString(),
-                            loan.issuedOn,
-                            loan.dueOn,
-                            loan.returnedOn ?: ""
-                        ).joinToString(",") { value -> csvCell(value) }
-                    )
-                    append('\n')
-                }
+            val rows = buildList {
+                add(listOf("ISBN", "Title", "Author", "Category", "Copies", "Available", "Status"))
+                books.forEach { book -> add(listOf(book.isbn, book.title, book.author, book.category, book.totalCopies.toString(), book.availableCopies.toString(), if (book.archived) "Archived" else "Active")) }
             }
-            exportCsv(context, "orrery-circulation.csv", csv)
+            shareCsv("orrery-inventory.csv", rows)
+        }) { Text("Export inventory CSV") }
+        Button(onClick = {
+            val rows = buildList {
+                add(listOf("Book", "Student", "Class", "Section", "Student ID", "Issued", "Due", "Returned"))
+                loans.forEach { loan -> add(listOf(loan.bookTitle, loan.memberName, loan.className, loan.section, loan.memberId.toString(), loan.issuedOn, loan.dueOn, loan.returnedOn ?: "")) }
+            }
+            shareCsv("orrery-circulation.csv", rows)
         }) { Text("Export circulation CSV") }
     }
 }
 
-private fun exportCsv(context: Context, name: String, content: String) {
-    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-    val file = File(dir, name)
-    file.writeText(content)
+private suspend fun exportCsv(context: Context, name: String, content: String) {
+    val file = withContext(Dispatchers.IO) {
+        val directory = File(context.cacheDir, "exports").apply { mkdirs() }
+        File(directory, name).apply { writeText(content, Charsets.UTF_8) }
+    }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply { type = "text/csv"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     context.startActivity(Intent.createChooser(intent, "Export $name"))
-}
-
-
-private fun csvCell(value: String): String {
-    val safe = if (value.firstOrNull()?.let { it in setOf('=', '+', '-', '@') } == true) "'$value" else value
-    return "\"" + safe.replace("\"", "\"\"") + "\""
 }
 
 @Composable
@@ -433,38 +443,38 @@ fun SettingsScreen(vm: OrreryViewModel) {
     val backupManager = remember { BackupManager(context, OrreryDatabase.get(context)) }
     var pendingRestore by remember { mutableStateOf<android.net.Uri?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.setNotificationsEnabled(true)
-        else vm.message.value = "Notification permission was not granted"
+        if (granted) vm.setNotificationsEnabled(true) else vm.message.value = "Notification permission was not granted"
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        val temp = File(context.cacheDir, "orrery-backup.json")
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val temp = File.createTempFile("orrery-backup-", ".json", context.cacheDir)
+                    try {
                         backupManager.createBackup(temp)
-                        context.contentResolver.openOutputStream(uri)?.use { it.write(temp.readBytes()) }
-                            ?: throw IllegalStateException("Unable to create the selected backup file")
-                    }
-                    vm.message.value = "Backup exported"
-                }.onFailure { vm.message.value = it.message ?: "Unable to export backup" }
-            }
+                        val output = context.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("Unable to create the selected backup file")
+                        output.use { destination -> temp.inputStream().use { source -> source.copyTo(destination) } }
+                    } finally { temp.delete() }
+                }
+                vm.message.value = "Backup exported"
+            }.onFailure { vm.message.value = it.message ?: "Unable to export backup" }
         }
     }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        pendingRestore = uri
-    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingRestore = uri }
     var loanDays by remember(settings) { mutableStateOf(settings["loan_days"] ?: "14") }
     var fine by remember(settings) { mutableStateOf(((settings["fine_per_day_paise"]?.toLongOrNull() ?: 500) / 100.0).toString()) }
     var renewals by remember(settings) { mutableStateOf(settings["max_renewals"] ?: "1") }
     var theme by remember(settings) { mutableStateOf(settings["theme"] ?: "dark") }
     var accent by remember(settings) { mutableStateOf(settings["accent"] ?: "teal") }
     val notificationsEnabled = settings["notifications_enabled"] == "true"
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("System", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        OutlinedTextField(loanDays, { loanDays = it }, label = { Text("Loan period (days)") })
-        OutlinedTextField(fine, { fine = it }, label = { Text("Daily fine (INR)") })
-        OutlinedTextField(renewals, { renewals = it }, label = { Text("Renewal limit") })
+        OutlinedTextField(loanDays, { loanDays = it.filter(Char::isDigit).take(3) }, label = { Text("Loan period (days)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        OutlinedTextField(fine, { fine = it.filter { ch -> ch.isDigit() || ch == '.' }.take(8) }, label = { Text("Daily fine (INR)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+        OutlinedTextField(renewals, { renewals = it.filter(Char::isDigit).take(2) }, label = { Text("Renewal limit") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
         Text("Appearance", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(theme == "system", { theme = "system" }, label = { Text("System") })
@@ -480,7 +490,15 @@ fun SettingsScreen(vm: OrreryViewModel) {
             FilterChip(accent == "amber", { accent = "amber" }, label = { Text("Amber") })
             FilterChip(accent == "rose", { accent = "rose" }, label = { Text("Rose") })
         }
-        Button(onClick = { vm.saveSettings(loanDays.toIntOrNull() ?: 14, fine, renewals.toIntOrNull() ?: 1, theme, accent) }) { Text("Save settings") }
+        Button(onClick = {
+            val days = loanDays.toIntOrNull()
+            val renewalLimit = renewals.toIntOrNull()
+            when {
+                days == null -> vm.message.value = "Enter a whole number for the loan period"
+                renewalLimit == null -> vm.message.value = "Enter a whole number for the renewal limit"
+                else -> vm.saveSettings(days, fine, renewalLimit, theme, accent)
+            }
+        }) { Text("Save settings") }
         HorizontalDivider()
         Text("Reminders", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -488,23 +506,16 @@ fun SettingsScreen(vm: OrreryViewModel) {
                 Text("Daily loan alerts", fontWeight = FontWeight.Medium)
                 Text("Checks overdue and next-3-day loans on this device. No network required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(
-                checked = notificationsEnabled,
-                onCheckedChange = { enabled ->
-                    if (!enabled) {
-                        vm.setNotificationsEnabled(false)
-                    } else if (Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        vm.setNotificationsEnabled(true)
-                    }
-                }
-            )
+            Switch(checked = notificationsEnabled, onCheckedChange = { enabled ->
+                if (!enabled) vm.setNotificationsEnabled(false)
+                else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else vm.setNotificationsEnabled(true)
+            })
         }
         HorizontalDivider()
         Text("Data safety", style = MaterialTheme.typography.titleMedium)
+        Text("Exported backups contain student and circulation details. Store them in a private location.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { exportLauncher.launch("orrery-backup-v1.json") }) { Text("Export JSON backup") }
             OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) { Text("Restore backup") }
@@ -514,14 +525,16 @@ fun SettingsScreen(vm: OrreryViewModel) {
         val uri = pendingRestore
         AlertDialog(onDismissRequest = { pendingRestore = null }, title = { Text("Restore backup?") },
             text = { Text("This replaces the current ORRERY library data. Continue only if you have a current backup.") },
-            confirmButton = { TextButton(onClick = {
-                pendingRestore = null
-                scope.launch {
-                    runCatching { withContext(Dispatchers.IO) { backupManager.restore(uri!!) } }
-                        .onSuccess { vm.message.value = "Backup restored"; vm.refreshDashboard(); vm.refreshSettings() }
-                        .onFailure { vm.message.value = it.message ?: "Unable to restore backup" }
-                }
-            }) { Text("Replace data") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestore = null
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { backupManager.restore(uri!!) } }
+                            .onSuccess { vm.message.value = "Backup restored"; vm.refreshDashboard(); vm.refreshSettings() }
+                            .onFailure { vm.message.value = it.message ?: "Unable to restore backup" }
+                    }
+                }) { Text("Replace data") }
+            },
             dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("Cancel") } })
     }
 }

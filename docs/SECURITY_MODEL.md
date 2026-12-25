@@ -27,3 +27,12 @@ Offline mode also means there is no remote push channel, central server-side led
 2. Keep manual backups in a separately access-controlled location.
 3. Periodically verify that a backup can be restored.
 4. For institutional or multi-user records requiring independent verification, use a separately controlled authoritative server or signed off-device audit archive. That is a different deployment model from this offline-only application.
+
+
+## Explicit confidentiality limitations
+
+The databases are **not encrypted at the application layer**. Android Room uses app-private storage; desktop SQLite relies on owner-only file permissions where supported. These measures reduce casual access but do not protect records after device/root/administrator compromise or when an exported backup is copied to an untrusted location. Android JSON backups are plaintext.
+
+The offline single-device edition has no application sign-in or role-based access. Anyone who can unlock the device and open ORRERY can view and change local records. The student register can contain names, class/section and optional contact details; treat devices and exported backups as confidential school records.
+
+Application-layer encryption requires a deliberate cross-platform key, unlock, recovery and migration design and is not represented as implemented. For shared devices or multiple staff, add authenticated identities and role-based permissions before collecting real student contact information.

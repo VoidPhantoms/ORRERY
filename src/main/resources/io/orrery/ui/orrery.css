@@ -99,3 +99,15 @@
 .metric-tile:hover { -fx-border-color: #4aafb0; -fx-translate-y: -1; }
 .status-warning { -fx-text-fill: #e4b45f; }
 .status-info { -fx-text-fill: #83b9d7; }
+
+
+/* Readable primary actions in the light appearance. */
+.light-theme .button.primary {
+    -fx-background-color: #216d6c;
+    -fx-border-color: #216d6c;
+    -fx-text-fill: #ffffff;
+}
+.light-theme .button.primary:hover {
+    -fx-background-color: #195c5b;
+    -fx-border-color: #195c5b;
+}

@@ -141,13 +141,16 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :android:projects
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon --stacktrace :android:testDebugUnitTest
+        shell: bash
+        run: bash .github/scripts/gradle-retry.sh :android:testDebugUnitTest
 
       - name: Run Android lint
-        run: ./gradlew --no-daemon --stacktrace :android:lintDebug
+        shell: bash
+        run: bash .github/scripts/gradle-retry.sh :android:lintDebug
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace :android:assembleDebug :android:bundleDebug
+        shell: bash
+        run: bash .github/scripts/gradle-retry.sh :android:assembleDebug :android:bundleDebug
 
       - name: Build signed release APK and AAB
         shell: bash

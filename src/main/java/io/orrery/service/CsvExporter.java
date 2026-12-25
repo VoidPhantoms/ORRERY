@@ -19,7 +19,7 @@ public final class CsvExporter {
                         writer.write(',');
                     }
                     String field = row[i] == null ? "" : row[i];
-                    if (field.matches("^[=+@\\-].*")) {
+                    if (isFormulaLike(field)) {
                         field = "'" + field;
                     }
                     writer.write('"');
@@ -29,5 +29,14 @@ public final class CsvExporter {
                 writer.newLine();
             }
         }
+    }
+    private static boolean isFormulaLike(String value) {
+        int index = 0;
+        while (index < value.length()) {
+            char current = value.charAt(index);
+            if (!Character.isWhitespace(current) && !Character.isISOControl(current)) break;
+            index++;
+        }
+        return index < value.length() && "=+-@".indexOf(value.charAt(index)) >= 0;
     }
 }

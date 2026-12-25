@@ -11,6 +11,19 @@ internal object LibraryValidation {
         return clean
     }
 
+    fun requiredText(value: String, label: String, maxLength: Int): String {
+        val clean = value.trim()
+        require(clean.isNotEmpty()) { "$label is required" }
+        require(clean.length <= maxLength) { "$label must be $maxLength characters or fewer" }
+        return clean
+    }
+
+    fun optionalText(value: String, label: String, maxLength: Int): String {
+        val clean = value.trim()
+        require(clean.length <= maxLength) { "$label must be $maxLength characters or fewer" }
+        return clean
+    }
+
     fun normalizedIsbn(value: String): String = value.filterNot(Char::isWhitespace).replace("-", "").uppercase()
 
     fun isValidIsbn(value: String): Boolean {

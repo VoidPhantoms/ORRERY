@@ -141,6 +141,10 @@ class BackupManager(private val context: Context, private val database: OrreryDa
                 "INSERT INTO audit_log(happened_at,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
                 arrayOf(LocalDate.now().toString(), "backup-restored", "system", null, "JSON backup imported")
             )
+            db.execSQL(
+                "INSERT INTO audit_log(happened_at,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
+                arrayOf(LocalDate.now().toString(), "backup-restored", "system", null, "Library data restored from an ORRERY JSON backup")
+            )
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -160,7 +164,9 @@ class BackupManager(private val context: Context, private val database: OrreryDa
         val members = envelope.members.associateBy { it.memberCode.trim().uppercase() }
         require(members.size == envelope.members.size) { "The backup contains duplicate member IDs" }
         envelope.members.forEach { member ->
-            require(member.memberCode.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{1,39}")) && member.fullName.isNotBlank()) {
+            require(member.memberCode.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{1,39}")) &&
+                member.fullName.isNotBlank() && member.fullName.length <= 120 &&
+                member.email.length <= 254 && member.phone.length <= 40 && member.studentDetails.length <= 500) {
                 "The backup contains an invalid student"
             }
             require(member.className.length <= 40 && member.section.length <= 40 &&
