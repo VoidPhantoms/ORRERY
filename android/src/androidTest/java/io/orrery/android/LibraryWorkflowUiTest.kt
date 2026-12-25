@@ -152,13 +152,10 @@ class LibraryWorkflowUiTest {
         openSystemSettings()
         compose.onNodeWithText("Crimson").performClick()
         compose.onNodeWithText("Save settings").performClick()
-        compose.waitUntil(timeoutMillis = 15_000) {
-            runBlocking {
-                withContext(Dispatchers.IO) {
-                    database.dao().setting("accent") == "crimson"
-                }
-            }
-        }
+        // The Snackbar is emitted only after the ViewModel coroutine has
+        // committed the settings transaction. Avoid blocking the Compose/UI
+        // thread with runBlocking inside waitUntil while that coroutine runs.
+        waitForText("Settings saved")
         assertEquals(
             "Crimson must be persisted in Room",
             "crimson",
