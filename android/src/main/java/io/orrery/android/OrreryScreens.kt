@@ -419,6 +419,12 @@ private fun exportCsv(context: Context, name: String, content: String) {
     context.startActivity(Intent.createChooser(intent, "Export $name"))
 }
 
+
+private fun csvCell(value: String): String {
+    val safe = if (value.firstOrNull()?.let { it in setOf('=', '+', '-', '@') } == true) "'$value" else value
+    return "\"" + safe.replace("\"", "\"\"") + "\""
+}
+
 @Composable
 fun SettingsScreen(vm: OrreryViewModel) {
     val settings by vm.settings.collectAsState()
