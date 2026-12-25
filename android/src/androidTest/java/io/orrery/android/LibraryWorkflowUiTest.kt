@@ -41,7 +41,7 @@ class LibraryWorkflowUiTest {
         // A non-matching catalogue search must not filter the issue picker.
         tapTab("Catalogue")
         compose.onNodeWithText("Search title, author, ISBN, shelf…").performTextInput("no matching title")
-        compose.onNodeWithText("Add book").performClick()
+        compose.onNodeWithText("Add title").performClick()
         compose.onNodeWithText("ISBN").performTextInput("9780306406157")
         compose.onNodeWithText("Title").performTextInput("Emulator Smoke Book")
         compose.onNodeWithText("Author").performTextInput("Test Author")
@@ -49,7 +49,7 @@ class LibraryWorkflowUiTest {
 
         // Issue the book using the independent, unfiltered picker streams.
         tapTab("Circulation")
-        compose.onNodeWithText("Issue book").performClick()
+        compose.onNodeWithText("Issue a book").performClick()
         compose.onNodeWithText("Select an available book").performClick()
         compose.onNodeWithText("Emulator Smoke Book · 1 available").performClick()
         compose.onNodeWithText("Select a student with class and section").performClick()
