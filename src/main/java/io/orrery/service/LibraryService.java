@@ -100,6 +100,11 @@ public final class LibraryService {
             throw new IllegalArgumentException("Member ID must be 2–40 letters, numbers, dots, underscores, or hyphens");
         }
         String name = required(draft.fullName(), "Full name");
+        String className = required(draft.className(), "Class");
+        String section = required(draft.section(), "Section");
+        if (className.length() > 40 || section.length() > 40) {
+            throw new IllegalArgumentException("Class and section must each be 40 characters or fewer");
+        }
         String email = clean(draft.email());
         if (!email.isEmpty() && !EMAIL.matcher(email).matches()) {
             throw new IllegalArgumentException("Enter a valid email address");
@@ -109,7 +114,7 @@ public final class LibraryService {
             throw new IllegalArgumentException("Member details exceed the allowed length");
         }
         repository.saveMember(new MemberDraft(draft.id(), code, name, email,
-                clean(draft.phone()), clean(draft.studentDetails())));
+                clean(draft.phone()), clean(draft.studentDetails()), className, section));
     }
 
     public void setMemberActive(long id, boolean active) throws SQLException {

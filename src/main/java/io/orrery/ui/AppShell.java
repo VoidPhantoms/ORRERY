@@ -68,7 +68,7 @@ import java.util.function.Function;
 
 public final class AppShell extends BorderPane {
     private static final String[] NAV_ITEMS = {
-            "Observatory", "Catalogue", "Members", "Circulation", "Reports", "System"
+            "Observatory", "Catalogue", "Students", "Circulation", "Reports", "System"
     };
     private final Stage stage;
     private final LibraryService service;
@@ -114,7 +114,7 @@ public final class AppShell extends BorderPane {
                     () -> {
                         if ("Catalogue".equals(currentPage)) {
                             openBookDialog(null, this::refreshCurrentPage);
-                        } else if ("Members".equals(currentPage)) {
+                        } else if ("Students".equals(currentPage)) {
                             openMemberDialog(null, this::refreshCurrentPage);
                         } else {
                             showPage("Circulation");
@@ -202,7 +202,7 @@ public final class AppShell extends BorderPane {
         switch (page) {
             case "Observatory" -> buildDashboard();
             case "Catalogue" -> buildCatalogue(deferredSearch);
-            case "Members" -> buildMembers(deferredSearch);
+            case "Students" -> buildMembers(deferredSearch);
             case "Circulation" -> buildCirculation(deferredSearch);
             case "Reports" -> buildReports();
             case "System" -> buildSystem();
@@ -251,8 +251,10 @@ public final class AppShell extends BorderPane {
             TableView<Loan> table = new TableView<>();
             configureTable(table);
             table.setPlaceholder(label("No circulation recorded", "muted"));
-            table.getColumns().add(column("MEMBER", Loan::memberName, 170));
-            table.getColumns().add(column("TITLE", Loan::bookTitle, 240));
+            table.getColumns().add(column("STUDENT", Loan::memberName, 165));
+            table.getColumns().add(column("CLASS", Loan::memberClass, 85));
+            table.getColumns().add(column("SECTION", Loan::memberSection, 80));
+            table.getColumns().add(column("TITLE", Loan::bookTitle, 220));
             table.getColumns().add(column("ISSUED", loan -> loan.issuedOn().toString(), 115));
             table.getColumns().add(column("DUE", loan -> loan.dueOn().toString(), 115));
             table.getColumns().add(column("STATE", loan -> loan.active()
@@ -434,26 +436,27 @@ public final class AppShell extends BorderPane {
 
     private void buildMembers(String initialQuery) {
         TextField search = new TextField(initialQuery);
-        search.setPromptText("Search member ID, name, email or phone…");
+        search.setPromptText("Search student ID, name, class or section…");
         search.setPrefWidth(300);
         CheckBox inactive = new CheckBox("Include inactive");
         Button history = new Button("History");
         Button remove = dangerButton("Remove");
         Button archive = new Button("Archive");
         Button edit = new Button("Edit");
-        Button add = primaryButton("Register member");
+        Button add = primaryButton("Register student");
         FlowPane tools = new FlowPane(8, 8, search, inactive, history, edit, archive, remove, add);
         TableView<Member> table = new TableView<>();
         configureTable(table);
         table.setPlaceholder(label("No members match this view", "muted"));
-        table.getColumns().add(column("MEMBER ID", Member::memberCode, 130));
-        table.getColumns().add(column("NAME", Member::fullName, 210));
-        table.getColumns().add(column("EMAIL", Member::email, 190));
-        table.getColumns().add(column("PHONE", Member::phone, 125));
-        table.getColumns().add(column("STUDENT / PROGRAMME", Member::studentDetails, 180));
+        table.getColumns().add(column("STUDENT ID", Member::memberCode, 125));
+        table.getColumns().add(column("STUDENT NAME", Member::fullName, 185));
+        table.getColumns().add(column("CLASS", Member::className, 90));
+        table.getColumns().add(column("SECTION", Member::section, 85));
+        table.getColumns().add(column("EMAIL", Member::email, 165));
+        table.getColumns().add(column("PHONE", Member::phone, 110));
         table.getColumns().add(column("ACTIVE LOANS", member -> Integer.toString(member.activeLoans()), 100));
         table.getColumns().add(column("STATUS", member -> member.active() ? "ACTIVE" : "INACTIVE", 86));
-        VBox page = pageHeading("Members", "Member records, activity and circulation standing", tools, table);
+        VBox page = pageHeading("Students", "Student register, class placement and library activity", tools, table);
         Runnable refresh = () -> loadMembers(search, inactive, table);
         search.textProperty().addListener((observable, oldValue, newValue) -> refresh.run());
         inactive.selectedProperty().addListener((observable, oldValue, newValue) -> refresh.run());
@@ -499,12 +502,14 @@ public final class AppShell extends BorderPane {
 
     private void openMemberDialog(Member selected, Runnable onSaved) {
         Dialog<MemberDraft> dialog = new Dialog<>();
-        dialog.setTitle(selected == null ? "Register member" : "Edit member");
-        dialog.setHeaderText("Member profile");
+        dialog.setTitle(selected == null ? "Register student" : "Edit student");
+        dialog.setHeaderText("Student profile · class and section are required");
         ButtonType save = new ButtonType(selected == null ? "Register" : "Save changes", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
         TextField code = input(selected == null ? "" : selected.memberCode(), "Unique member ID");
-        TextField name = input(selected == null ? "" : selected.fullName(), "Full name");
+        TextField name = input(selected == null ? "" : selected.fullName(), "Student full name");
+        TextField className = input(selected == null ? "" : selected.className(), "e.g. Class 8, Nursery, XI");
+        TextField section = input(selected == null ? "" : selected.section(), "e.g. A, B, Science");
         TextField email = input(selected == null ? "" : selected.email(), "Email address (optional)");
         TextField phone = input(selected == null ? "" : selected.phone(), "Phone (optional)");
         TextArea details = new TextArea(selected == null ? "" : selected.studentDetails());
@@ -512,15 +517,17 @@ public final class AppShell extends BorderPane {
         details.setPrefRowCount(3);
         GridPane form = formGrid();
         form.addRow(0, label("MEMBER ID", "muted"), code);
-        form.addRow(1, label("FULL NAME", "muted"), name);
-        form.addRow(2, label("EMAIL", "muted"), email);
-        form.addRow(3, label("PHONE", "muted"), phone);
-        form.addRow(4, label("STUDENT DETAILS", "muted"), details);
+        form.addRow(1, label("STUDENT NAME", "muted"), name);
+        form.addRow(2, label("CLASS", "muted"), className);
+        form.addRow(3, label("SECTION", "muted"), section);
+        form.addRow(4, label("EMAIL", "muted"), email);
+        form.addRow(5, label("PHONE", "muted"), phone);
+        form.addRow(6, label("OTHER DETAILS", "muted"), details);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setPrefWidth(520);
         dialog.setResultConverter(button -> button == save
                 ? new MemberDraft(selected == null ? 0 : selected.id(), code.getText(), name.getText(),
-                email.getText(), phone.getText(), details.getText()) : null);
+                email.getText(), phone.getText(), details.getText(), className.getText(), section.getText()) : null);
         dialog.showAndWait().ifPresent(draft ->
                 runWrite(() -> service.saveMember(draft), ignored -> {
                     notifySuccess(selected == null ? "Member registered" : "Member updated");
@@ -534,13 +541,16 @@ public final class AppShell extends BorderPane {
         }
         runTask(() -> service.memberLoans(member.id()), loans -> {
             Dialog<Void> dialog = new Dialog<>();
-            dialog.setTitle("Member borrowing history");
-            dialog.setHeaderText(member.memberCode() + "  /  " + member.fullName());
+            dialog.setTitle("Student borrowing history");
+            dialog.setHeaderText(member.memberCode() + "  /  " + member.fullName()
+                    + "  /  " + member.className() + " - " + member.section());
             dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
             TableView<Loan> table = new TableView<>();
             configureTable(table);
             table.setPlaceholder(label("No borrowing history", "muted"));
-            table.getColumns().add(column("TITLE", Loan::bookTitle, 220));
+            table.getColumns().add(column("TITLE", Loan::bookTitle, 190));
+            table.getColumns().add(column("CLASS", Loan::memberClass, 85));
+            table.getColumns().add(column("SECTION", Loan::memberSection, 85));
             table.getColumns().add(column("ISSUED", loan -> loan.issuedOn().toString(), 110));
             table.getColumns().add(column("DUE", loan -> loan.dueOn().toString(), 110));
             table.getColumns().add(column("RETURNED", loan -> loan.returnedOn() == null ? "—" : loan.returnedOn().toString(), 110));
@@ -554,7 +564,7 @@ public final class AppShell extends BorderPane {
 
     private void buildCirculation(String initialQuery) {
         TextField search = new TextField(initialQuery);
-        search.setPromptText("Search title, member or member ID…");
+        search.setPromptText("Search title, student, student ID, class or section…");
         search.setPrefWidth(270);
         ComboBox<String> filter = new ComboBox<>(FXCollections.observableArrayList(
                 "All", "Active", "Overdue", "Returned"));
@@ -569,7 +579,9 @@ public final class AppShell extends BorderPane {
         table.setPlaceholder(label("No circulation records match this view", "muted"));
         table.getColumns().add(column("LOAN", loan -> "#" + loan.id(), 74));
         table.getColumns().add(column("TITLE", Loan::bookTitle, 220));
-        table.getColumns().add(column("MEMBER", Loan::memberName, 170));
+        table.getColumns().add(column("STUDENT", Loan::memberName, 170));
+        table.getColumns().add(column("CLASS", Loan::memberClass, 85));
+        table.getColumns().add(column("SECTION", Loan::memberSection, 80));
         table.getColumns().add(column("ISSUED", loan -> loan.issuedOn().toString(), 105));
         table.getColumns().add(column("DUE", loan -> loan.dueOn().toString(), 105));
         table.getColumns().add(column("RETURNED", loan -> loan.returnedOn() == null ? "—" : loan.returnedOn().toString(), 105));
@@ -622,13 +634,14 @@ public final class AppShell extends BorderPane {
     private void openIssueDialog(Runnable onIssued) {
         runTask(() -> new IssueOptions(
                 service.books("", "", false, "Title").stream().filter(book -> book.availableCopies() > 0).toList(),
-                service.members("", false)), options -> {
+                service.members("", false).stream()
+                        .filter(student -> !student.className().isBlank() && !student.section().isBlank()).toList()), options -> {
             if (options.books().isEmpty()) {
                 showError("There are no available books to issue.");
                 return;
             }
             if (options.members().isEmpty()) {
-                showError("Register an active member before issuing a book.");
+                showError("Register or update an active student with a class and section before issuing a book.");
                 return;
             }
             Dialog<IssueSelection> dialog = new Dialog<>();
@@ -657,26 +670,29 @@ public final class AppShell extends BorderPane {
             member.setMaxWidth(Double.MAX_VALUE);
             member.setConverter(new StringConverter<>() {
                 @Override public String toString(Member value) {
-                    return value == null ? "" : value.memberCode() + "  ·  " + value.fullName();
+                    return value == null ? "" : value.memberCode() + "  ·  " + value.fullName()
+                            + "  ·  " + value.className() + " / " + value.section();
                 }
                 @Override public Member fromString(String value) { return null; }
             });
             member.setCellFactory(list -> new ListCell<>() {
                 @Override protected void updateItem(Member value, boolean empty) {
                     super.updateItem(value, empty);
-                    setText(empty || value == null ? null : value.memberCode() + "  ·  " + value.fullName());
+                    setText(empty || value == null ? null : value.memberCode() + "  ·  " + value.fullName()
+                            + "  ·  " + value.className() + " / " + value.section());
                 }
             });
             member.getSelectionModel().selectFirst();
             GridPane form = formGrid();
             form.addRow(0, label("TITLE", "muted"), book);
-            form.addRow(1, label("MEMBER", "muted"), member);
+            form.addRow(1, label("STUDENT", "muted"), member);
             dialog.getDialogPane().setContent(form);
             dialog.setResultConverter(button -> button == issue && book.getValue() != null && member.getValue() != null
                     ? new IssueSelection(book.getValue().id(), member.getValue().id()) : null);
             dialog.showAndWait().ifPresent(selection ->
                     runTask(() -> service.issue(selection.bookId(), selection.memberId()), loan -> {
-                        notifySuccess("Issued · due " + loan.dueOn());
+                        notifySuccess("Issued to " + loan.memberName() + " · " + loan.memberClass()
+                                + " / " + loan.memberSection() + " · due " + loan.dueOn());
                         onIssued.run();
                     }));
         });
@@ -929,7 +945,7 @@ public final class AppShell extends BorderPane {
                 results.getItems().setAll(List.of(
                         new CommandTarget("Open Observatory", "Observatory", ""),
                         new CommandTarget("Open Catalogue", "Catalogue", ""),
-                        new CommandTarget("Open Members", "Members", ""),
+                        new CommandTarget("Open Members", "Students", ""),
                         new CommandTarget("Open Circulation", "Circulation", ""),
                         new CommandTarget("Open Reports", "Reports", ""),
                         new CommandTarget("Open System settings", "System", "")));
@@ -947,7 +963,7 @@ public final class AppShell extends BorderPane {
                     }
                     for (Member member : service.members(text, true).stream().limit(8).toList()) {
                         found.add(new CommandTarget("Member  ·  " + member.memberCode() + "  /  " + member.fullName(),
-                                "Members", member.fullName()));
+                                "Students", member.fullName()));
                     }
                     return found;
                 }, results.getItems()::setAll);
@@ -1249,7 +1265,7 @@ public final class AppShell extends BorderPane {
                     g.strokeLine(6, 10, 13, 10);
                     g.strokeLine(6, 14, 11, 14);
                 }
-                case "Members" -> {
+                case "Students" -> {
                     g.strokeOval(6, 2, 8, 8);
                     g.strokeArc(2, 9, 16, 10, 0, 180, javafx.scene.shape.ArcType.OPEN);
                 }

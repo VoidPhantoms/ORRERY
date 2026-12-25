@@ -8,6 +8,8 @@ public record Loan(
         long memberId,
         String bookTitle,
         String memberName,
+        String memberClass,
+        String memberSection,
         LocalDate issuedOn,
         LocalDate dueOn,
         LocalDate returnedOn,

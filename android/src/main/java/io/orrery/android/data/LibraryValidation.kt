@@ -4,6 +4,13 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 internal object LibraryValidation {
+    fun requiredStudentPlacement(value: String, label: String): String {
+        val clean = value.trim()
+        require(clean.isNotEmpty()) { "$label is required for student registration" }
+        require(clean.length <= 40) { "$label must be 40 characters or fewer" }
+        return clean
+    }
+
     fun normalizedIsbn(value: String): String = value.filterNot(Char::isWhitespace).replace("-", "").uppercase()
 
     fun isValidIsbn(value: String): Boolean {

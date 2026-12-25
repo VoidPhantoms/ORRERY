@@ -167,17 +167,17 @@ public final class LibraryRepository {
                      SELECT m.*, (SELECT COUNT(*) FROM loans l WHERE l.member_id=m.id AND l.returned_on IS NULL) AS active_loans
                      FROM members m
                      WHERE (? = '' OR m.member_code LIKE ? OR m.full_name LIKE ? OR m.email LIKE ?
-                            OR m.phone LIKE ? OR m.student_details LIKE ?)
+                            OR m.phone LIKE ? OR m.student_details LIKE ? OR m.class_name LIKE ? OR m.section LIKE ?)
                        AND (? = 1 OR m.active = 1)
                      ORDER BY m.full_name COLLATE NOCASE
                      """)) {
             String text = search.trim();
             String pattern = "%" + text + "%";
             statement.setString(1, text);
-            for (int i = 2; i <= 6; i++) {
+            for (int i = 2; i <= 8; i++) {
                 statement.setString(i, pattern);
             }
-            statement.setInt(7, includeInactive ? 1 : 0);
+            statement.setInt(9, includeInactive ? 1 : 0);
             try (ResultSet results = statement.executeQuery()) {
                 List<Member> members = new ArrayList<>();
                 while (results.next()) {
@@ -192,8 +192,8 @@ public final class LibraryRepository {
         transaction(connection -> {
             if (member.id() == 0) {
                 try (PreparedStatement statement = connection.prepareStatement("""
-                        INSERT INTO members(member_code, full_name, email, phone, student_details)
-                        VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO members(member_code, full_name, email, phone, student_details, class_name, section)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                         """, Statement.RETURN_GENERATED_KEYS)) {
                     bindMember(statement, member, 1);
                     statement.executeUpdate();
@@ -206,10 +206,10 @@ public final class LibraryRepository {
             } else {
                 try (PreparedStatement statement = connection.prepareStatement("""
                         UPDATE members SET member_code=?, full_name=?, email=?, phone=?, student_details=?,
-                            updated_at=CURRENT_TIMESTAMP WHERE id=?
+                            class_name=?, section=?, updated_at=CURRENT_TIMESTAMP WHERE id=?
                         """)) {
                     bindMember(statement, member, 1);
-                    statement.setLong(6, member.id());
+                    statement.setLong(8, member.id());
                     if (statement.executeUpdate() != 1) {
                         throw new IllegalArgumentException("The selected member no longer exists");
                     }
@@ -301,15 +301,33 @@ public final class LibraryRepository {
                     }
                 }
             }
+            String studentName;
+            String className;
+            String section;
+            try (PreparedStatement identity = connection.prepareStatement(
+                    "SELECT full_name, class_name, section FROM members WHERE id=?")) {
+                identity.setLong(1, memberId);
+                try (ResultSet result = identity.executeQuery()) {
+                    if (!result.next()) throw new IllegalArgumentException("The selected student no longer exists");
+                    studentName = result.getString("full_name");
+                    className = result.getString("class_name");
+                    section = result.getString("section");
+                }
+            }
             LocalDate due = today.plusDays(loanDays);
             long id;
             try (PreparedStatement statement = connection.prepareStatement("""
-                    INSERT INTO loans(book_id, member_id, issued_on, due_on) VALUES (?, ?, ?, ?)
+                    INSERT INTO loans(book_id, member_id, issued_on, due_on,
+                        student_name_snapshot, class_snapshot, section_snapshot)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS)) {
                 statement.setLong(1, bookId);
                 statement.setLong(2, memberId);
                 statement.setString(3, today.toString());
                 statement.setString(4, due.toString());
+                statement.setString(5, studentName);
+                statement.setString(6, className);
+                statement.setString(7, section);
                 statement.executeUpdate();
                 try (ResultSet keys = statement.getGeneratedKeys()) {
                     if (!keys.next()) {
@@ -318,7 +336,8 @@ public final class LibraryRepository {
                     id = keys.getLong(1);
                 }
             }
-            audit(connection, "issued", "loan", id, "due " + due);
+            audit(connection, "issued", "loan", id,
+                    "student " + studentName + " · " + className + " · section " + section + " · due " + due);
             return findLoan(connection, id);
         });
     }
@@ -382,11 +401,15 @@ public final class LibraryRepository {
             default -> "1=1";
         };
         String query = """
-                SELECT l.*, b.title AS book_title, m.full_name AS member_name,
+                SELECT l.*, b.title AS book_title,
+                       l.student_name_snapshot AS member_name,
+                       l.class_snapshot AS member_class,
+                       l.section_snapshot AS member_section,
                        l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                            WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                 FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
-                WHERE %s AND (? = '' OR b.title LIKE ? OR m.full_name LIKE ? OR m.member_code LIKE ?)
+                WHERE %s AND (? = '' OR b.title LIKE ? OR l.student_name_snapshot LIKE ?
+                    OR m.member_code LIKE ? OR l.class_snapshot LIKE ? OR l.section_snapshot LIKE ?)
                 ORDER BY l.issued_on DESC, l.id DESC
                 """.formatted(state);
         try (Connection connection = database.openConnection();
@@ -398,6 +421,8 @@ public final class LibraryRepository {
             String text = search.trim();
             String pattern = "%" + text + "%";
             statement.setString(offset++, text);
+            statement.setString(offset++, pattern);
+            statement.setString(offset++, pattern);
             statement.setString(offset++, pattern);
             statement.setString(offset++, pattern);
             statement.setString(offset, pattern);
@@ -414,7 +439,10 @@ public final class LibraryRepository {
     public List<Loan> findLoansForMember(long memberId) throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT l.*, b.title AS book_title, m.full_name AS member_name,
+                     SELECT l.*, b.title AS book_title,
+                       l.student_name_snapshot AS member_name,
+                       l.class_snapshot AS member_class,
+                       l.section_snapshot AS member_section,
                             l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                                 WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                      FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
@@ -536,10 +564,10 @@ public final class LibraryRepository {
                             "MIT Press", "Computing", "B-07", 1)
             };
             long[] members = {
-                    insertMember(connection, "ST-2401", "Aarav Mehta", "aarav@example.org", "Physics"),
-                    insertMember(connection, "ST-2402", "Mira Shah", "mira@example.org", "Computer Science"),
-                    insertMember(connection, "ST-2403", "Ishaan Rao", "ishaan@example.org", "Mathematics"),
-                    insertMember(connection, "ST-2404", "Leela Nair", "leela@example.org", "Engineering")
+                    insertMember(connection, "ST-2401", "Aarav Mehta", "aarav@example.org", "Physics", "Class 11", "A"),
+                    insertMember(connection, "ST-2402", "Mira Shah", "mira@example.org", "Computer Science", "Class 11", "B"),
+                    insertMember(connection, "ST-2403", "Ishaan Rao", "ishaan@example.org", "Mathematics", "Class 10", "A"),
+                    insertMember(connection, "ST-2404", "Leela Nair", "leela@example.org", "Engineering", "Class 10", "B")
             };
             int loanDays = Integer.parseInt(setting(connection, "loan_days"));
             long dailyFine = Long.parseLong(setting(connection, "fine_per_day_paise"));
@@ -624,13 +652,13 @@ public final class LibraryRepository {
         long dailyFine = filter.equals("Overdue")
                 ? Long.parseLong(settings().getOrDefault("fine_per_day_paise", "500")) : 0;
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{"Loan ID", "Title", "Member", "Issued", "Due", "Returned", "Fine (INR)", "Status"});
+        rows.add(new String[]{"Loan ID", "Title", "Student", "Class", "Section", "Issued", "Due", "Returned", "Fine (INR)", "Status"});
         for (Loan loan : loans) {
             long fine = loan.overdue(today)
                     ? Math.multiplyExact(ChronoUnit.DAYS.between(loan.dueOn(), today), dailyFine)
                     : loan.finePaise();
             rows.add(new String[]{Long.toString(loan.id()), loan.bookTitle(), loan.memberName(),
-                    loan.issuedOn().toString(), loan.dueOn().toString(),
+                    loan.memberClass(), loan.memberSection(), loan.issuedOn().toString(), loan.dueOn().toString(),
                     loan.returnedOn() == null ? "" : loan.returnedOn().toString(),
                     String.format(java.util.Locale.ROOT, "%.2f", fine / 100.0),
                     loan.overdue(today) ? "Overdue" : loan.active() ? "Active" : "Returned"});
@@ -641,19 +669,23 @@ public final class LibraryRepository {
     public List<String[]> fineReport() throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT l.id, b.title, m.full_name, l.fine_paise,
+                     SELECT l.id, b.title, l.student_name_snapshot,
+                            COALESCE(NULLIF(l.class_snapshot, ''), 'Not recorded') AS student_class,
+                            COALESCE(NULLIF(l.section_snapshot, ''), 'Not recorded') AS student_section,
+                            l.fine_paise,
                             COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) paid
-                     FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
+                     FROM loans l JOIN books b ON b.id=l.book_id
                      WHERE l.fine_paise > 0 ORDER BY l.returned_on DESC
                      """);
              ResultSet result = statement.executeQuery()) {
             List<String[]> rows = new ArrayList<>();
-            rows.add(new String[]{"Loan ID", "Title", "Member", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"});
+            rows.add(new String[]{"Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"});
             while (result.next()) {
                 long fine = result.getLong("fine_paise");
                 long paid = result.getLong("paid");
                 rows.add(new String[]{Long.toString(result.getLong("id")), result.getString("title"),
-                        result.getString("full_name"), money(fine), money(paid), money(fine - paid)});
+                        result.getString("student_name_snapshot"), result.getString("student_class"),
+                        result.getString("student_section"), money(fine), money(paid), money(fine - paid)});
             }
             return rows;
         }
@@ -662,16 +694,17 @@ public final class LibraryRepository {
     public List<String[]> memberActivityReport(LocalDate today) throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT m.member_code, m.full_name, COUNT(l.id) AS loans,
+                     SELECT m.member_code, m.full_name, m.class_name, m.section, COUNT(l.id) AS loans,
                             SUM(CASE WHEN l.returned_on IS NULL THEN 1 ELSE 0 END) AS active
                      FROM members m LEFT JOIN loans l ON l.member_id=m.id
-                     GROUP BY m.id ORDER BY m.full_name COLLATE NOCASE
+                     GROUP BY m.id ORDER BY m.class_name, m.section, m.full_name COLLATE NOCASE
                      """);
              ResultSet result = statement.executeQuery()) {
             List<String[]> rows = new ArrayList<>();
-            rows.add(new String[]{"Member ID", "Member", "Lifetime loans", "Active loans"});
+            rows.add(new String[]{"Student ID", "Student", "Class", "Section", "Lifetime loans", "Active loans"});
             while (result.next()) {
                 rows.add(new String[]{result.getString("member_code"), result.getString("full_name"),
+                        result.getString("class_name"), result.getString("section"),
                         Integer.toString(result.getInt("loans")), Integer.toString(result.getInt("active"))});
             }
             return rows;
@@ -724,7 +757,10 @@ public final class LibraryRepository {
 
     private List<Loan> recentLoans(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT l.*, b.title AS book_title, m.full_name AS member_name,
+                SELECT l.*, b.title AS book_title,
+                       l.student_name_snapshot AS member_name,
+                       l.class_snapshot AS member_class,
+                       l.section_snapshot AS member_section,
                        l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                            WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                 FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
@@ -802,14 +838,17 @@ public final class LibraryRepository {
 
     private void ensureMemberActive(Connection connection, long memberId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT active FROM members WHERE id=?")) {
+                "SELECT active, class_name, section FROM members WHERE id=?")) {
             statement.setLong(1, memberId);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     throw new IllegalArgumentException("The selected member no longer exists");
                 }
                 if (result.getInt(1) != 1) {
-                    throw new IllegalStateException("Inactive members cannot borrow books");
+                    throw new IllegalStateException("Inactive students cannot borrow books");
+                }
+                if (result.getString("class_name").isBlank() || result.getString("section").isBlank()) {
+                    throw new IllegalStateException("Add the student's class and section before issuing a book");
                 }
             }
         }
@@ -817,7 +856,10 @@ public final class LibraryRepository {
 
     private Loan findLoan(Connection connection, long id) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT l.*, b.title AS book_title, m.full_name AS member_name,
+                SELECT l.*, b.title AS book_title,
+                       l.student_name_snapshot AS member_name,
+                       l.class_snapshot AS member_class,
+                       l.section_snapshot AS member_section,
                        l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                            WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                 FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id WHERE l.id=?
@@ -843,7 +885,8 @@ public final class LibraryRepository {
     private static Member mapMember(ResultSet result) throws SQLException {
         return new Member(result.getLong("id"), result.getString("member_code"),
                 result.getString("full_name"), result.getString("email"), result.getString("phone"),
-                result.getString("student_details"), result.getInt("active") == 1,
+                result.getString("student_details"), result.getString("class_name"),
+                result.getString("section"), result.getInt("active") == 1,
                 result.getInt("active_loans"));
     }
 
@@ -851,6 +894,7 @@ public final class LibraryRepository {
         String returned = result.getString("returned_on");
         return new Loan(result.getLong("id"), result.getLong("book_id"), result.getLong("member_id"),
                 result.getString("book_title"), result.getString("member_name"),
+                result.getString("member_class"), result.getString("member_section"),
                 LocalDate.parse(result.getString("issued_on")), LocalDate.parse(result.getString("due_on")),
                 returned == null ? null : LocalDate.parse(returned), result.getLong("fine_paise"),
                 result.getLong("outstanding_fine_paise"), result.getInt("renewals"));
@@ -873,6 +917,8 @@ public final class LibraryRepository {
         statement.setString(start + 2, member.email());
         statement.setString(start + 3, member.phone());
         statement.setString(start + 4, member.studentDetails());
+        statement.setString(start + 5, member.className());
+        statement.setString(start + 6, member.section());
     }
 
     private static void audit(Connection connection, String action, String type, Long id, String details)
@@ -916,15 +962,17 @@ public final class LibraryRepository {
     }
 
     private static long insertMember(Connection connection, String code, String name,
-                                     String email, String details) throws SQLException {
+                                     String email, String details, String className, String section) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO members(member_code, full_name, email, student_details)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO members(member_code, full_name, email, student_details, class_name, section)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """, Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, code);
             statement.setString(2, name);
             statement.setString(3, email);
             statement.setString(4, details);
+            statement.setString(5, className);
+            statement.setString(6, section);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {
@@ -939,8 +987,9 @@ public final class LibraryRepository {
                                    LocalDate issued, LocalDate due, LocalDate returned, long finePaise)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO loans(book_id, member_id, issued_on, due_on, returned_on, fine_paise)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO loans(book_id, member_id, issued_on, due_on, returned_on, fine_paise,
+                    student_name_snapshot, class_snapshot, section_snapshot)
+                SELECT ?, ?, ?, ?, ?, ?, full_name, class_name, section FROM members WHERE id=?
                 """, Statement.RETURN_GENERATED_KEYS)) {
             statement.setLong(1, bookId);
             statement.setLong(2, memberId);
@@ -952,6 +1001,7 @@ public final class LibraryRepository {
                 statement.setString(5, returned.toString());
             }
             statement.setLong(6, finePaise);
+            statement.setLong(7, memberId);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 if (!keys.next()) {

@@ -21,10 +21,12 @@ interface OrreryRepositoryDao {
     @Query("SELECT COUNT(*) FROM loans WHERE book_id=:bookId") suspend fun loanCountForBook(bookId: Long): Int
     @Query("SELECT COUNT(*) FROM loans WHERE book_id=:bookId AND returned_on IS NULL") suspend fun activeLoanCountForBook(bookId: Long): Int
 
-    @Query("""SELECT m.id,m.member_code AS memberCode,m.full_name AS fullName,m.email,m.phone,m.student_details AS studentDetails,m.active,
+    @Query("""SELECT m.id,m.member_code AS memberCode,m.full_name AS fullName,m.email,m.phone,
+        m.student_details AS studentDetails,m.class_name AS className,m.section,m.active,
         (SELECT COUNT(*) FROM loans l WHERE l.member_id=m.id AND l.returned_on IS NULL) AS activeLoans
         FROM members m WHERE (:includeInactive=1 OR m.active=1)
-        AND (:query='' OR m.member_code LIKE '%'||:query||'%' OR m.full_name LIKE '%'||:query||'%' OR m.email LIKE '%'||:query||'%')
+        AND (:query='' OR m.member_code LIKE '%'||:query||'%' OR m.full_name LIKE '%'||:query||'%'
+            OR m.email LIKE '%'||:query||'%' OR m.class_name LIKE '%'||:query||'%' OR m.section LIKE '%'||:query||'%')
         ORDER BY m.full_name COLLATE NOCASE""")
     fun members(query: String, includeInactive: Int): Flow<List<MemberRow>>
     @Query("SELECT * FROM members WHERE id=:id") suspend fun member(id: Long): Member?
@@ -36,14 +38,19 @@ interface OrreryRepositoryDao {
     @Query("SELECT COUNT(*) FROM loans WHERE member_id=:memberId") suspend fun loanCountForMember(memberId: Long): Int
     @Query("SELECT COUNT(*) FROM loans WHERE member_id=:memberId AND returned_on IS NULL") suspend fun activeLoanCountForMember(memberId: Long): Int
 
-    @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,m.full_name AS memberName,l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
+    @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,
+        l.student_name_snapshot AS memberName,l.class_snapshot AS className,l.section_snapshot AS section,
+        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
         l.fine_paise-COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,l.renewals
         FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
         WHERE (:filter='All' OR (:filter='Active' AND l.returned_on IS NULL) OR (:filter='Overdue' AND l.returned_on IS NULL AND l.due_on<:today) OR (:filter='Returned' AND l.returned_on IS NOT NULL))
-        AND (:query='' OR b.title LIKE '%'||:query||'%' OR m.full_name LIKE '%'||:query||'%' OR m.member_code LIKE '%'||:query||'%')
+        AND (:query='' OR b.title LIKE '%'||:query||'%' OR l.student_name_snapshot LIKE '%'||:query||'%'
+            OR m.member_code LIKE '%'||:query||'%' OR l.class_snapshot LIKE '%'||:query||'%' OR l.section_snapshot LIKE '%'||:query||'%')
         ORDER BY l.issued_on DESC,l.id DESC""")
     fun loans(filter: String, query: String, today: String): Flow<List<LoanRow>>
-    @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,m.full_name AS memberName,l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
+    @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,
+        l.student_name_snapshot AS memberName,l.class_snapshot AS className,l.section_snapshot AS section,
+        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
         l.fine_paise-COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,l.renewals
         FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
         WHERE l.member_id=:memberId ORDER BY l.issued_on DESC,l.id DESC""")

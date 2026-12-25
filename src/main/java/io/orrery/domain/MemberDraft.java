@@ -6,5 +6,7 @@ public record MemberDraft(
         String fullName,
         String email,
         String phone,
-        String studentDetails) {
+        String studentDetails,
+        String className,
+        String section) {
 }

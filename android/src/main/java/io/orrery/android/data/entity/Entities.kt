@@ -22,7 +22,10 @@ data class Book(
     @ColumnInfo(name = "updated_at") val updatedAt: String = ""
 )
 
-@Entity(tableName = "members", indices = [Index(value = ["member_code"], unique = true)])
+@Entity(tableName = "members", indices = [
+    Index(value = ["member_code"], unique = true),
+    Index(value = ["class_name", "section"])
+])
 data class Member(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "member_code") val memberCode: String,
@@ -30,6 +33,8 @@ data class Member(
     val email: String = "",
     val phone: String = "",
     @ColumnInfo(name = "student_details") val studentDetails: String = "",
+    @ColumnInfo(name = "class_name", defaultValue = "''") val className: String = "",
+    @ColumnInfo(name = "section", defaultValue = "''") val section: String = "",
     val active: Boolean = true,
     @ColumnInfo(name = "created_at") val createdAt: String = "",
     @ColumnInfo(name = "updated_at") val updatedAt: String = ""
@@ -55,7 +60,10 @@ data class Loan(
     @ColumnInfo(name = "due_on") val dueOn: String,
     @ColumnInfo(name = "returned_on") val returnedOn: String? = null,
     @ColumnInfo(name = "fine_paise") val finePaise: Long = 0,
-    val renewals: Int = 0
+    val renewals: Int = 0,
+    @ColumnInfo(name = "student_name_snapshot", defaultValue = "''") val studentNameSnapshot: String = "",
+    @ColumnInfo(name = "class_snapshot", defaultValue = "''") val classSnapshot: String = "",
+    @ColumnInfo(name = "section_snapshot", defaultValue = "''") val sectionSnapshot: String = ""
 )
 
 @Entity(

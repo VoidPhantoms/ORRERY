@@ -19,8 +19,15 @@ import java.time.LocalDate
     val settings: Map<String, String>
 )
 @Serializable data class BackupBook(val isbn:String,val title:String,val author:String,val publisher:String,val category:String,val shelf:String,val totalCopies:Int,val coverPath:String,val archived:Boolean)
-@Serializable data class BackupMember(val memberCode:String,val fullName:String,val email:String,val phone:String,val studentDetails:String,val active:Boolean)
-@Serializable data class BackupLoan(val bookIsbn:String,val memberCode:String,val issuedOn:String,val dueOn:String,val returnedOn:String?,val finePaise:Long,val renewals:Int)
+@Serializable data class BackupMember(
+    val memberCode:String,val fullName:String,val email:String,val phone:String,val studentDetails:String,
+    val active:Boolean,val className:String = "",val section:String = ""
+)
+@Serializable data class BackupLoan(
+    val bookIsbn:String,val memberCode:String,val issuedOn:String,val dueOn:String,val returnedOn:String?,
+    val finePaise:Long,val renewals:Int,val studentNameSnapshot:String = "",
+    val classSnapshot:String = "",val sectionSnapshot:String = ""
+)
 @Serializable data class BackupFinePayment(val bookIsbn:String,val memberCode:String,val issuedOn:String,val amountPaise:Long,val paidOn:String,val note:String)
 
 class BackupManager(private val context: Context, private val database: OrreryDatabase) {
@@ -33,14 +40,21 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             while (c.moveToNext()) books += BackupBook(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getInt(6),c.getString(7),c.getInt(8)!=0)
         }
         val members = mutableListOf<BackupMember>()
-        db.query("SELECT member_code,full_name,email,phone,student_details,active FROM members").use { c ->
-            while (c.moveToNext()) members += BackupMember(c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getInt(5)!=0)
+        db.query("SELECT member_code,full_name,email,phone,student_details,active,class_name,section FROM members").use { c ->
+            while (c.moveToNext()) members += BackupMember(
+                c.getString(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),
+                c.getInt(5)!=0,c.getString(6),c.getString(7)
+            )
         }
         val loans = mutableListOf<BackupLoan>()
-        db.query("""SELECT b.isbn,m.member_code,l.issued_on,l.due_on,l.returned_on,l.fine_paise,l.renewals
+        db.query("""SELECT b.isbn,m.member_code,l.issued_on,l.due_on,l.returned_on,l.fine_paise,l.renewals,
+                l.student_name_snapshot,l.class_snapshot,l.section_snapshot
             FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id""").use { c ->
-            while (c.moveToNext()) loans += BackupLoan(c.getString(0),c.getString(1),c.getString(2),c.getString(3),
-                if (c.isNull(4)) null else c.getString(4),c.getLong(5),c.getInt(6))
+            while (c.moveToNext()) loans += BackupLoan(
+                c.getString(0),c.getString(1),c.getString(2),c.getString(3),
+                if (c.isNull(4)) null else c.getString(4),c.getLong(5),c.getInt(6),
+                c.getString(7),c.getString(8),c.getString(9)
+            )
         }
         val payments = mutableListOf<BackupFinePayment>()
         db.query("""SELECT b.isbn,m.member_code,l.issued_on,p.amount_paise,p.paid_on,p.note
@@ -94,13 +108,26 @@ class BackupManager(private val context: Context, private val database: OrreryDa
                     arrayOf(LibraryValidation.normalizedIsbn(book.isbn),book.title,book.author,book.publisher,book.category,book.shelf,book.totalCopies,book.coverPath,if(book.archived)1 else 0))
             }
             for (member in envelope.members) {
-                db.execSQL("INSERT OR REPLACE INTO members(member_code,full_name,email,phone,student_details,active) VALUES (?,?,?,?,?,?)",
-                    arrayOf(member.memberCode.trim().uppercase(),member.fullName,member.email,member.phone,member.studentDetails,if(member.active)1 else 0))
+                db.execSQL("""INSERT OR REPLACE INTO members(
+                    member_code,full_name,email,phone,student_details,active,class_name,section
+                ) VALUES (?,?,?,?,?,?,?,?)""",
+                    arrayOf(member.memberCode.trim().uppercase(),member.fullName,member.email,member.phone,
+                        member.studentDetails,if(member.active)1 else 0,member.className,member.section))
             }
+            val studentsByCode = envelope.members.associateBy { it.memberCode.trim().uppercase() }
             for (loan in envelope.loans) {
-                db.execSQL("""INSERT INTO loans(book_id,member_id,issued_on,due_on,returned_on,fine_paise,renewals)
-                    SELECT b.id,m.id,?,?,?,?,? FROM books b JOIN members m ON m.member_code=? WHERE b.isbn=?""",
-                    arrayOf(loan.issuedOn,loan.dueOn,loan.returnedOn,loan.finePaise,loan.renewals,loan.memberCode.trim().uppercase(),LibraryValidation.normalizedIsbn(loan.bookIsbn)))
+                val student = studentsByCode.getValue(loan.memberCode.trim().uppercase())
+                val snapshotName = loan.studentNameSnapshot.ifBlank { student.fullName }
+                val snapshotClass = loan.classSnapshot.ifBlank { student.className }
+                val snapshotSection = loan.sectionSnapshot.ifBlank { student.section }
+                db.execSQL("""INSERT INTO loans(
+                    book_id,member_id,issued_on,due_on,returned_on,fine_paise,renewals,
+                    student_name_snapshot,class_snapshot,section_snapshot
+                )
+                    SELECT b.id,m.id,?,?,?,?,?,?,?,? FROM books b JOIN members m ON m.member_code=? WHERE b.isbn=?""",
+                    arrayOf(loan.issuedOn,loan.dueOn,loan.returnedOn,loan.finePaise,loan.renewals,
+                        snapshotName,snapshotClass,snapshotSection,loan.memberCode.trim().uppercase(),
+                        LibraryValidation.normalizedIsbn(loan.bookIsbn)))
             }
             for (payment in envelope.finePayments) {
                 db.execSQL("""INSERT INTO fine_payments(loan_id,amount_paise,paid_on,note)
@@ -134,10 +161,14 @@ class BackupManager(private val context: Context, private val database: OrreryDa
         require(members.size == envelope.members.size) { "The backup contains duplicate member IDs" }
         envelope.members.forEach { member ->
             require(member.memberCode.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{1,39}")) && member.fullName.isNotBlank()) {
-                "The backup contains an invalid member"
+                "The backup contains an invalid student"
+            }
+            require(member.className.length <= 40 && member.section.length <= 40 &&
+                (member.className.isBlank() == member.section.isBlank())) {
+                "The backup contains an incomplete class or section"
             }
             require(member.email.isBlank() || Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(member.email)) {
-                "The backup contains an invalid member email"
+                "The backup contains an invalid student email"
             }
         }
         val activePairs = mutableSetOf<Pair<String, String>>()

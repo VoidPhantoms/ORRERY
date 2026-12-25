@@ -8,7 +8,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -231,30 +233,70 @@ private fun BookDialog(existing: BookRow?, onClose: (Book?) -> Unit) {
 @Composable
 fun MembersScreen(vm: OrreryViewModel) {
     var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<MemberRow?>(null) }
     val members by vm.members.collectAsState()
     val query by vm.searchQuery.collectAsState()
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        OutlinedTextField(query, onValueChange = vm::setQuery, label = { Text("Search members") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { adding = true }, modifier = Modifier.padding(vertical = 8.dp)) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Register member") }
+        Text("Students", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Student register · class and section are required before borrowing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(query, onValueChange = vm::setQuery, label = { Text("Search students, class or section") }, leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { adding = true }, modifier = Modifier.padding(vertical = 8.dp)) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Register student") }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(members) { member -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(member.fullName, fontWeight = FontWeight.Bold); Text("${member.memberCode} · ${member.activeLoans} active loan(s)") } } }
+            items(members) { member ->
+                Card(onClick = { editing = member }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(member.fullName, fontWeight = FontWeight.Bold)
+                        Text("${member.className} · Section ${member.section}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("${member.memberCode} · ${member.activeLoans} active loan(s)", style = MaterialTheme.typography.bodySmall)
+                        Text("Tap to edit student details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
-    if (adding) MemberDialog { adding = false; if (it != null) vm.saveMember(it) }
+    if (adding) MemberDialog(existing = null) { adding = false; if (it != null) vm.saveMember(it) }
+    editing?.let { student ->
+        MemberDialog(existing = student) { result ->
+            editing = null
+            if (result != null) vm.saveMember(result)
+        }
+    }
 }
 
 @Composable
-private fun MemberDialog(onClose: (Member?) -> Unit) {
-    var code by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }; var phone by remember { mutableStateOf("") }; var details by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = { onClose(null) }, title = { Text("Register member") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(code, { code = it }, label = { Text("Member ID") })
-            OutlinedTextField(name, { name = it }, label = { Text("Full name") })
-            OutlinedTextField(email, { email = it }, label = { Text("Email") })
-            OutlinedTextField(phone, { phone = it }, label = { Text("Phone") })
-            OutlinedTextField(details, { details = it }, label = { Text("Student details") })
+private fun MemberDialog(existing: MemberRow?, onClose: (Member?) -> Unit) {
+    var code by remember(existing) { mutableStateOf(existing?.memberCode ?: "") }
+    var name by remember(existing) { mutableStateOf(existing?.fullName ?: "") }
+    var className by remember(existing) { mutableStateOf(existing?.className ?: "") }
+    var section by remember(existing) { mutableStateOf(existing?.section ?: "") }
+    var email by remember(existing) { mutableStateOf(existing?.email ?: "") }
+    var phone by remember(existing) { mutableStateOf(existing?.phone ?: "") }
+    var details by remember(existing) { mutableStateOf(existing?.studentDetails ?: "") }
+    AlertDialog(onDismissRequest = { onClose(null) }, title = {
+        Text(if (existing == null) "Register student" else "Edit student")
+    }, text = {
+        Column(
+            Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(code, { code = it }, label = { Text("Student ID / Admission number") })
+            OutlinedTextField(name, { name = it }, label = { Text("Student full name") })
+            OutlinedTextField(className, { className = it }, label = { Text("Class (e.g. Class 8, Nursery)") })
+            OutlinedTextField(section, { section = it }, label = { Text("Section (e.g. A, B)") })
+            OutlinedTextField(email, { email = it }, label = { Text("Email (optional)") })
+            OutlinedTextField(phone, { phone = it }, label = { Text("Phone (optional)") })
+            OutlinedTextField(details, { details = it }, label = { Text("Other student details (optional)") })
         }
-    }, confirmButton = { TextButton(onClick = { onClose(Member(memberCode = code, fullName = name, email = email, phone = phone, studentDetails = details)) }) { Text("Save") } }, dismissButton = { TextButton(onClick = { onClose(null) }) { Text("Cancel") } })
+    }, confirmButton = {
+        TextButton(onClick = {
+            onClose(Member(
+                id = existing?.id ?: 0L,
+                memberCode = code, fullName = name, email = email, phone = phone,
+                studentDetails = details, className = className, section = section,
+                active = existing?.active ?: true
+            ))
+        }) { Text(if (existing == null) "Save student" else "Save changes") }
+    }, dismissButton = { TextButton(onClick = { onClose(null) }) { Text("Cancel") } })
 }
 
 @Composable
@@ -270,7 +312,9 @@ fun LoansScreen(vm: OrreryViewModel) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(loan.bookTitle, fontWeight = FontWeight.Bold)
-                        Text("${loan.memberName} · Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
+                        Text(loan.memberName, style = MaterialTheme.typography.bodyMedium)
+                        Text("${loan.className} · Section ${loan.section}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Text("Due ${loan.dueOn}", style = MaterialTheme.typography.bodySmall)
                         if (loan.returnedOn == null) Row {
                             TextButton(onClick = { vm.returnLoan(loan.id) }) { Text("Return") }
                             TextButton(onClick = { vm.renewLoan(loan.id) }) { Text("Renew") }
@@ -311,13 +355,13 @@ private fun IssueDialog(vm: OrreryViewModel, onClose: () -> Unit) {
             }
             Box {
                 OutlinedButton(onClick = { membersExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(selectedMember?.let { "${it.fullName} · ${it.memberCode}" } ?: "Select an active member")
+                    Text(selectedMember?.let { "${it.fullName} · ${it.className} / ${it.section}" } ?: "Select a student with class and section")
                 }
                 DropdownMenu(expanded = membersExpanded, onDismissRequest = { membersExpanded = false }) {
-                    members.filter { it.active }.forEach { member ->
+                    members.filter { it.active && it.className.isNotBlank() && it.section.isNotBlank() }.forEach { student ->
                         DropdownMenuItem(
-                            text = { Text("${member.fullName} · ${member.memberCode}") },
-                            onClick = { selectedMember = member; membersExpanded = false }
+                            text = { Text("${student.fullName} · ${student.className} / ${student.section}") },
+                            onClick = { selectedMember = student; membersExpanded = false }
                         )
                     }
                 }
@@ -342,7 +386,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Button(onClick = { exportCsv(context, "orrery-inventory.csv", "ISBN,Title,Author,Category,Copies,Available\n" + books.joinToString("\n") { "\"${it.isbn}\",\"${it.title}\",\"${it.author}\",\"${it.category}\",${it.totalCopies},${it.availableCopies}" }) }) { Text("Export inventory CSV") }
-        Button(onClick = { exportCsv(context, "orrery-circulation.csv", "Book,Member,Issued,Due,Returned\n" + loans.joinToString("\n") { "\"${it.bookTitle}\",\"${it.memberName}\",${it.issuedOn},${it.dueOn},${it.returnedOn ?: ""}" }) }) { Text("Export circulation CSV") }
+        Button(onClick = { exportCsv(context, "orrery-circulation.csv", "Book,Student,Class,Section,Student ID,Issued,Due,Returned\n" + loans.joinToString("\n") { "\"${it.bookTitle}\",\"${it.memberName}\",\"${it.className}\",\"${it.section}\",\"${it.memberId}\",${it.issuedOn},${it.dueOn},${it.returnedOn ?: \"\"}" }) }) { Text("Export circulation CSV") }
     }
 }
 

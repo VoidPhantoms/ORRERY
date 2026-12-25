@@ -41,6 +41,11 @@ public final class SqliteDatabase {
                     auditMigrationApplied = result.next();
                 }
                 if (!auditMigrationApplied) executeMigration(statement, 2, "/db/migration/V2__audit_integrity.sql");
+                boolean schoolMigrationApplied;
+                try (var result = statement.executeQuery("SELECT 1 FROM schema_version WHERE version = 3")) {
+                    schoolMigrationApplied = result.next();
+                }
+                if (!schoolMigrationApplied) executeMigration(statement, 3, "/db/migration/V3__school_student_identity.sql");
                 connection.commit();
             } catch (Exception exception) {
                 connection.rollback();

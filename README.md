@@ -12,9 +12,9 @@ The catalogue view:
 
 - **Observatory:** live inventory, available copies, active borrowers, overdue loans, accrued/unpaid fines, 14-day circulation activity and popular titles.
 - **Catalogue:** ISBN-10/13 validation, duplicate protection, copy counts, local cover paths, combined search, category filters, sorting, archive/restore and safe deletion.
-- **Members:** unique member IDs, profile management, active/inactive status, search and loan history.
-- **Circulation:** issue, renew and return; configurable due dates; daily INR fines; partial/final fine payments; and transaction history.
-- **Reports:** inventory, borrowing, overdue, fine, member-activity and audit reports; UTF-8 CSV export and printing.
+- **Students:** unique admission/student IDs, full name, required class and section, contact details, active/inactive status, search and borrowing history.
+- **Circulation:** issue books to registered students, automatically record the student's name, class and section at issue time, renew and return; configurable due dates; daily INR fines; partial/final fine payments; and transaction history.
+- **Reports:** inventory, borrowing, overdue, fine, class/section-aware student activity and audit reports; UTF-8 CSV export and printing.
 - **System:** configurable circulation policy, dark/light appearance, four selectable accent palettes, SQLite backup/restore with integrity checks, and append-only local audit history.
 - **Android Observatory:** animated 14-day issue/return graph, circulation attention indicators and responsive inventory metrics.
 - **Offline reminders (Android):** opt-in daily local notifications for overdue and soon-due loans. These are device-scheduled alerts, not remote push notifications.
@@ -89,7 +89,7 @@ See [Architecture](docs/ARCHITECTURE.md) for data flow, invariants and packaging
 
 ## Android native edition
 
-The Android application is in [`android/`](android/) and uses Kotlin, Jetpack Compose, Material 3, AndroidX, Room and Gradle Kotlin DSL. It is fully offline and maintains the desktop-compatible catalogue, member, circulation, settings and audit data model. JSON backups are documented in [DATA_COMPATIBILITY.md](docs/DATA_COMPATIBILITY.md).
+The Android application is in [`android/`](android/) and uses Kotlin, Jetpack Compose, Material 3, AndroidX, Room and Gradle Kotlin DSL. It is fully offline and maintains the desktop-compatible catalogue, student class/section, issue-time student identity, circulation, settings and audit data model. JSON backups are documented in [DATA_COMPATIBILITY.md](docs/DATA_COMPATIBILITY.md).
 
 Build locally with JDK 17 and Android SDK 35:
 

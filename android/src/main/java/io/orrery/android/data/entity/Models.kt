@@ -21,6 +21,8 @@ data class MemberRow(
     val email: String,
     val phone: String,
     val studentDetails: String,
+    val className: String,
+    val section: String,
     val active: Boolean,
     val activeLoans: Int
 )
@@ -31,6 +33,8 @@ data class LoanRow(
     val memberId: Long,
     val bookTitle: String,
     val memberName: String,
+    val className: String,
+    val section: String,
     val issuedOn: String,
     val dueOn: String,
     val returnedOn: String?,

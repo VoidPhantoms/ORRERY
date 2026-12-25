@@ -52,17 +52,29 @@ class LibraryRepository(private val database: OrreryDatabase) {
     suspend fun saveMember(member: Member) {
         val code = member.memberCode.trim().uppercase()
         require(code.matches(Regex("[A-Z0-9][A-Z0-9._-]{1,39}"))) { "Member ID must be 2–40 letters, numbers, dots, underscores, or hyphens" }
-        require(member.fullName.trim().isNotEmpty()) { "Full name is required" }
+        require(member.fullName.trim().isNotEmpty()) { "Student name is required" }
+        val className = LibraryValidation.requiredStudentPlacement(member.className, "Class")
+        val section = LibraryValidation.requiredStudentPlacement(member.section, "Section")
         require(member.email.isBlank() || Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(member.email)) { "Enter a valid email address" }
-        if (dao.memberCodeCount(code, member.id) > 0) throw IllegalArgumentException("This member ID already exists")
-        val clean = member.copy(memberCode = code, fullName = member.fullName.trim())
+        if (dao.memberCodeCount(code, member.id) > 0) throw IllegalArgumentException("This student ID already exists")
+        val clean = member.copy(
+            memberCode = code,
+            fullName = member.fullName.trim(),
+            className = className,
+            section = section
+        )
         database.withTransaction {
             if (member.id == 0L) {
                 val id = dao.insertMember(clean)
                 audit("created", "member", id, clean.fullName)
             } else {
-                check(dao.updateMember(clean) == 1) { "The selected member no longer exists" }
-                audit("updated", "member", member.id, clean.fullName)
+                val current = dao.member(member.id)
+                    ?: throw IllegalArgumentException("The selected student no longer exists")
+                check(dao.updateMember(clean.copy(
+                    createdAt = current.createdAt,
+                    updatedAt = current.updatedAt
+                )) == 1) { "The selected student no longer exists" }
+                audit("updated", "student", member.id, clean.fullName)
             }
         }
     }
@@ -85,15 +97,29 @@ class LibraryRepository(private val database: OrreryDatabase) {
         val id = database.withTransaction {
             val member = dao.member(memberId) ?: throw IllegalArgumentException("The selected member no longer exists")
             val book = dao.book(bookId) ?: throw IllegalArgumentException("The selected book no longer exists")
-            require(member.active) { "Inactive members cannot borrow books" }
+            require(member.active) { "Inactive students cannot borrow books" }
+            require(member.className.isNotBlank() && member.section.isNotBlank()) {
+                "Add the student's class and section before issuing a book"
+            }
             require(!book.archived) { "Archived books cannot be issued" }
             require(dao.activeLoanCountForBook(bookId) < book.totalCopies) { "No copies of this title are available" }
             require(dao.duplicateLoan(bookId, memberId) == 0) { "This member already has an active loan for this title" }
             val today = LocalDate.now()
             val loanDays = dao.setting("loan_days")?.toIntOrNull() ?: 14
-            val loan = Loan(bookId = bookId, memberId = memberId, issuedOn = today.toString(), dueOn = today.plusDays(loanDays.toLong()).toString())
+            val loan = Loan(
+                bookId = bookId,
+                memberId = memberId,
+                issuedOn = today.toString(),
+                dueOn = today.plusDays(loanDays.toLong()).toString(),
+                studentNameSnapshot = member.fullName,
+                classSnapshot = member.className,
+                sectionSnapshot = member.section
+            )
             val loanId = dao.insertLoan(loan)
-            dao.insertAudit(AuditEntry(happenedAt = today.toString(), action = "issued", entityType = "loan", entityId = loanId, details = "due ${loan.dueOn}"))
+            dao.insertAudit(AuditEntry(
+                happenedAt = today.toString(), action = "issued", entityType = "loan", entityId = loanId,
+                details = "student ${member.fullName} · ${member.className} · section ${member.section} · due ${loan.dueOn}"
+            ))
             loanId
         }
         return loanRow(id)

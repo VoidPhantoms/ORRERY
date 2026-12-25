@@ -35,7 +35,7 @@ class LibraryServiceTest {
     @Test
     void createsSearchesAndUpdatesBooksAndMembers() throws Exception {
         long bookId = addBook("9780306406157", "Cosmos", 2);
-        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "ada@example.org", "123", "Physics"));
+        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "ada@example.org", "123", "Physics", "Class 9", "A"));
 
         assertEquals(1, service.books("Cosm", "", false, "Title").size());
         assertEquals(1, service.members("ada", false).size());
@@ -51,11 +51,11 @@ class LibraryServiceTest {
         assertThrows(java.sql.SQLException.class, () -> addBook("9780306406157", "Duplicate", 1));
         assertThrows(IllegalArgumentException.class,
                 () -> service.saveBook(new BookDraft(0, "bad-isbn", "Title", "Author", "", "", "", 1, "")));
-        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "", "", ""));
+        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "", "", "", "Class 9", "A"));
         assertThrows(java.sql.SQLException.class,
-                () -> service.saveMember(new MemberDraft(0, "ST-001", "Grace Hopper", "", "", "")));
+                () -> service.saveMember(new MemberDraft(0, "ST-001", "Grace Hopper", "", "", "", "Class 9", "B")));
         assertThrows(IllegalArgumentException.class,
-                () -> service.saveMember(new MemberDraft(0, "X", "Short ID", "", "", "")));
+                () -> service.saveMember(new MemberDraft(0, "X", "Short ID", "", "", "", "Class 9", "A")));
     }
 
     @Test
@@ -118,7 +118,7 @@ class LibraryServiceTest {
         addBook("9780306406157", "Cosmos", 1);
         Path backup = directory.resolve("backup.db");
         service.backup(backup);
-        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "", "", ""));
+        service.saveMember(new MemberDraft(0, "ST-001", "Ada Lovelace", "", "", "", "Class 9", "A"));
         assertEquals(1, service.members("", false).size());
 
         service.restore(backup);
@@ -165,6 +165,30 @@ class LibraryServiceTest {
         assertThrows(IllegalStateException.class, service::seedDemoData);
     }
 
+    @Test
+    void requiresClassAndSectionAndPreservesTheIssueTimeSnapshot() throws Exception {
+        assertThrows(IllegalArgumentException.class, () ->
+                service.saveMember(new MemberDraft(0, "ST-100", "Student One", "", "", "", "", "A")));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.saveMember(new MemberDraft(0, "ST-101", "Student Two", "", "", "", "Class 8", "")));
+
+        long bookId = addBook("9780306406157", "Cosmos", 1);
+        long studentId = addMember("ST-102", "Aarav Sharma");
+        Loan issued = service.issue(bookId, studentId);
+        assertEquals("Aarav Sharma", issued.memberName());
+        assertEquals("Class 9", issued.memberClass());
+        assertEquals("A", issued.memberSection());
+
+        var current = service.members("ST-102", false).getFirst();
+        service.saveMember(new MemberDraft(current.id(), current.memberCode(), current.fullName(),
+                current.email(), current.phone(), current.studentDetails(), "Class 10", "B"));
+        Loan historical = service.loans("All", "ST-102").getFirst();
+        assertEquals("Aarav Sharma", historical.memberName());
+        assertEquals("Class 9", historical.memberClass());
+        assertEquals("A", historical.memberSection());
+        assertEquals("Class 10", service.members("ST-102", false).getFirst().className());
+    }
+
     private long addBook(String isbn, String title, int copies) throws Exception {
         service.saveBook(new BookDraft(0, isbn, title, "Carl Sagan", "North Press",
                 "Science", "A-12", copies, ""));
@@ -172,7 +196,7 @@ class LibraryServiceTest {
     }
 
     private long addMember(String code, String name) throws Exception {
-        service.saveMember(new MemberDraft(0, code, name, "", "", ""));
+        service.saveMember(new MemberDraft(0, code, name, "", "", "", "Class 9", "A"));
         return service.members(code, false).getFirst().id();
     }
 

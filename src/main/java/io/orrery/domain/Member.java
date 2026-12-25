@@ -7,6 +7,8 @@ public record Member(
         String email,
         String phone,
         String studentDetails,
+        String className,
+        String section,
         boolean active,
         int activeLoans) {
 }
