@@ -82,3 +82,20 @@
 .light-theme .table-view .column-header .label { -fx-text-fill: #59696d; }
 .light-theme .table-view .table-cell { -fx-text-fill: #2b393d; -fx-border-color: transparent transparent #e4e9e7 transparent; }
 .light-theme .chart-plot-background { -fx-background-color: #f8faf9; }
+
+/* User-selected semantic accent presets; the neutral graphite base remains constant. */
+.accent-teal .button.primary { -fx-background-color: #216d6c; -fx-border-color: #348d89; }
+.accent-teal .nav-button:selected { -fx-background-color: #1a2c30; -fx-text-fill: #87dbd4; -fx-border-color: #4aafb0; }
+.accent-teal .default-color0.chart-series-line { -fx-stroke: #69c5bc; }
+.accent-cyan .button.primary { -fx-background-color: #176b82; -fx-border-color: #2897b5; }
+.accent-cyan .nav-button:selected { -fx-background-color: #172e39; -fx-text-fill: #7bd9ef; -fx-border-color: #36b7d7; }
+.accent-cyan .default-color0.chart-series-line { -fx-stroke: #36b7d7; }
+.accent-amber .button.primary { -fx-background-color: #7a5723; -fx-border-color: #b8893b; }
+.accent-amber .nav-button:selected { -fx-background-color: #352a19; -fx-text-fill: #e8c27d; -fx-border-color: #bd9148; }
+.accent-amber .default-color0.chart-series-line { -fx-stroke: #d4a655; }
+.accent-rose .button.primary { -fx-background-color: #75444e; -fx-border-color: #b66d7d; }
+.accent-rose .nav-button:selected { -fx-background-color: #35232a; -fx-text-fill: #e8a3b1; -fx-border-color: #c77789; }
+.accent-rose .default-color0.chart-series-line { -fx-stroke: #ce8191; }
+.metric-tile:hover { -fx-border-color: #4aafb0; -fx-translate-y: -1; }
+.status-warning { -fx-text-fill: #e4b45f; }
+.status-info { -fx-text-fill: #83b9d7; }

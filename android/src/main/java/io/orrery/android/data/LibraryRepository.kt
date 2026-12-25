@@ -142,17 +142,26 @@ class LibraryRepository(private val database: OrreryDatabase) {
             dao.insertAudit(AuditEntry(happenedAt = today.toString(), action = "fine-paid", entityType = "loan", entityId = id, details = amountPaise.toString()))
         }
     }
-    suspend fun saveSettings(loanDays: Int, dailyFinePaise: Long, renewals: Int, theme: String) {
+    suspend fun saveSettings(loanDays: Int, dailyFinePaise: Long, renewals: Int, theme: String, accent: String) {
         require(loanDays in 1..365) { "Loan period must be between 1 and 365 days" }
         require(dailyFinePaise in 0..1_000_000) { "Fine rate must be between ₹0 and ₹10,000 per day" }
         require(renewals in 0..10) { "Renewal limit must be between 0 and 10" }
-        require(theme == "dark" || theme == "light") { "Choose a supported appearance" }
+        require(theme in setOf("dark", "light", "system")) { "Choose a supported appearance" }
+        require(accent in setOf("teal", "cyan", "amber", "rose")) { "Choose a supported accent colour" }
         database.withTransaction {
             dao.insertSetting(Setting("loan_days", loanDays.toString()))
             dao.insertSetting(Setting("fine_per_day_paise", dailyFinePaise.toString()))
             dao.insertSetting(Setting("max_renewals", renewals.toString()))
             dao.insertSetting(Setting("theme", theme))
-            audit("settings-updated", "system", null, "")
+            dao.insertSetting(Setting("accent", accent))
+            audit("settings-updated", "system", null, "appearance $theme / $accent")
+        }
+    }
+
+    suspend fun saveNotificationsEnabled(enabled: Boolean) {
+        database.withTransaction {
+            dao.insertSetting(Setting("notifications_enabled", enabled.toString()))
+            audit("reminders-updated", "system", null, if (enabled) "enabled" else "disabled")
         }
     }
     suspend fun settings(): Map<String, String> = dao.settings().associate { it.settingKey to it.settingValue }
@@ -162,7 +171,8 @@ class LibraryRepository(private val database: OrreryDatabase) {
         availableCopies = dao.availableCopies(),
         totalCopies = dao.totalCopies(),
         activeBorrowers = dao.activeBorrowers(),
-        overdueLoans = dao.overdueCount(today.toString())
+        overdueLoans = dao.overdueCount(today.toString()),
+        dueSoonLoans = dao.dueSoonCount(today.toString(), today.plusDays(3).toString())
     )
 
     private suspend fun loanRow(id: Long): LoanRow {
@@ -179,5 +189,6 @@ data class Dashboard(
     val availableCopies: Int,
     val totalCopies: Int,
     val activeBorrowers: Int,
-    val overdueLoans: Int
+    val overdueLoans: Int,
+    val dueSoonLoans: Int
 )

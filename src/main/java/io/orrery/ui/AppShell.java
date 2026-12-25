@@ -82,6 +82,7 @@ public final class AppShell extends BorderPane {
     private String currentPage = "Observatory";
     private boolean sidebarCollapsed;
     private String appearance = "dark";
+    private String accent = "teal";
     private String deferredSearch = "";
 
     public AppShell(Stage stage, LibraryService service, ExecutorService worker) {
@@ -273,7 +274,7 @@ public final class AppShell extends BorderPane {
         yAxis.setForceZeroInRange(true);
         LineChart<String, Number> chart = new LineChart<>(xAxis, yAxis);
         chart.setLegendVisible(true);
-        chart.setAnimated(false);
+        chart.setAnimated(true);
         chart.setCreateSymbols(false);
         chart.setMinHeight(160);
         chart.setPrefHeight(185);
@@ -796,22 +797,27 @@ public final class AppShell extends BorderPane {
         TextField renewals = input("1", "Renewals per loan");
         ComboBox<String> theme = new ComboBox<>(FXCollections.observableArrayList("dark", "light"));
         theme.setMaxWidth(Double.MAX_VALUE);
+        ComboBox<String> accentChoice = new ComboBox<>(FXCollections.observableArrayList("teal", "cyan", "amber", "rose"));
+        accentChoice.setMaxWidth(Double.MAX_VALUE);
         Button save = primaryButton("Save settings");
         form.addRow(0, label("BORROWING PERIOD", "muted"), loanDays);
         form.addRow(1, label("LATE FINE", "muted"), fine);
         form.addRow(2, label("RENEWAL LIMIT", "muted"), renewals);
         form.addRow(3, label("APPEARANCE", "muted"), theme);
+        form.addRow(4, label("ACCENT COLOUR", "muted"), accentChoice);
         settingsPanel.getChildren().addAll(form, save);
         save.setOnAction(event -> {
             try {
                 int days = Integer.parseInt(loanDays.getText().trim());
                 int renewalLimit = Integer.parseInt(renewals.getText().trim());
                 String chosenTheme = theme.getValue() == null ? "dark" : theme.getValue();
+                String chosenAccent = accentChoice.getValue() == null ? "teal" : accentChoice.getValue();
                 runTask(() -> {
-                    service.saveSettings(days, fine.getText(), renewalLimit, chosenTheme);
-                    return chosenTheme;
+                    service.saveSettings(days, fine.getText(), renewalLimit, chosenTheme, chosenAccent);
+                    return new String[]{chosenTheme, chosenAccent};
                 }, value -> {
-                    appearance = value;
+                    appearance = value[0];
+                    accent = value[1];
                     applyTheme();
                     notifySuccess("Settings saved");
                 });
@@ -825,7 +831,9 @@ public final class AppShell extends BorderPane {
                     Long.parseLong(values.getOrDefault("fine_per_day_paise", "500")) / 100.0));
             renewals.setText(values.getOrDefault("max_renewals", "1"));
             appearance = values.getOrDefault("theme", "dark");
+            accent = values.getOrDefault("accent", "teal");
             theme.getSelectionModel().select(appearance);
+            accentChoice.getSelectionModel().select(accent);
             applyTheme();
         });
 
@@ -993,10 +1001,10 @@ public final class AppShell extends BorderPane {
     }
 
     private void applyTheme() {
-        getStyleClass().removeAll("light-theme");
-        if ("light".equals(appearance)) {
-            getStyleClass().add("light-theme");
-        }
+        getStyleClass().removeAll("light-theme", "accent-teal", "accent-cyan", "accent-amber", "accent-rose");
+        if ("light".equals(appearance)) getStyleClass().add("light-theme");
+        if (!List.of("teal", "cyan", "amber", "rose").contains(accent)) accent = "teal";
+        getStyleClass().add("accent-" + accent);
     }
 
     private <T> void runTask(DbOperation<T> operation, Consumer<T> consumer) {

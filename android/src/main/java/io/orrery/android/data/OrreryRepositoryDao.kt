@@ -60,6 +60,8 @@ interface OrreryRepositoryDao {
     suspend fun availableCopies(): Int
     @Query("SELECT COUNT(DISTINCT member_id) FROM loans WHERE returned_on IS NULL") suspend fun activeBorrowers(): Int
     @Query("SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on<:today") suspend fun overdueCount(today: String): Int
+    @Query("SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on>=:today AND due_on<=:throughDate")
+    suspend fun dueSoonCount(today: String, throughDate: String): Int
     @Query("SELECT setting_value FROM settings WHERE setting_key=:key") suspend fun setting(key: String): String?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSetting(setting: Setting)
     @Query("SELECT * FROM settings") suspend fun settings(): List<Setting>

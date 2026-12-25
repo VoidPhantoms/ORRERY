@@ -487,12 +487,18 @@ public final class LibraryRepository {
 
     public void saveSettings(int loanDays, long dailyFinePaise, int maxRenewals, String theme)
             throws SQLException {
+        saveSettings(loanDays, dailyFinePaise, maxRenewals, theme, "teal");
+    }
+
+    public void saveSettings(int loanDays, long dailyFinePaise, int maxRenewals, String theme, String accent)
+            throws SQLException {
         transaction(connection -> {
             Map<String, String> values = Map.of(
                     "loan_days", Integer.toString(loanDays),
                     "fine_per_day_paise", Long.toString(dailyFinePaise),
                     "max_renewals", Integer.toString(maxRenewals),
-                    "theme", theme);
+                    "theme", theme,
+                    "accent", accent);
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO settings(setting_key, setting_value) VALUES (?, ?) " +
                             "ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value")) {

@@ -1,0 +1,29 @@
+# ORRERY security and offline operation
+
+## Local-first data flow
+
+ORRERY stores catalogue, members, loans, settings and audit history locally in SQLite. The Android application does not request Android's INTERNET permission and does not rely on a server for library operations.
+
+Android reminders use WorkManager and read the Room database on the device. They can run while the device is offline. These are scheduled local alerts, not remote push notifications. WorkManager is periodic and can be deferred by battery optimisation; Android 13 and later also requires the user to grant notification permission.
+
+## Integrity controls
+
+- Critical circulation and settings changes use transactions.
+- SQLite constraints, foreign keys and triggers enforce inventory availability, active-loan uniqueness, return rules and fine-payment limits.
+- Audit entries are append-only through normal app/database SQL access. Triggers reject UPDATE and DELETE against `audit_log`.
+- Desktop database folders are restricted to owner-only POSIX permissions where supported. Backup files are similarly restricted where supported.
+- Android data stays in app-private storage, and Android Auto Backup is disabled. Explicit JSON export and restore remain available.
+- Desktop restore checks SQLite integrity and schema identity before replacing the database. Android restore validates the backup and its relationships before applying a transaction.
+
+## Security boundary
+
+A local database cannot be made absolutely immutable against its device owner. A person with root/administrator access, direct filesystem access, a modified application build, or the ability to replace the database can still alter local records and database triggers. Append-only triggers protect audit history from ordinary in-app or SQL updates/deletes; they are not a cryptographic proof against a determined local administrator.
+
+Offline mode also means there is no remote push channel, central server-side ledger, remote backup or multi-device conflict resolution. Those features require a trusted online service and authenticated sync design, intentionally outside this offline-first change.
+
+## Operational guidance
+
+1. Protect the device account with a screen lock and install OS security updates.
+2. Keep manual backups in a separately access-controlled location.
+3. Periodically verify that a backup can be restored.
+4. For institutional or multi-user records requiring independent verification, use a separately controlled authoritative server or signed off-device audit archive. That is a different deployment model from this offline-only application.

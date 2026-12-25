@@ -150,6 +150,11 @@ public final class LibraryService {
 
     public void saveSettings(int loanDays, String fineRupees, int maxRenewals, String theme)
             throws SQLException {
+        saveSettings(loanDays, fineRupees, maxRenewals, theme, "teal");
+    }
+
+    public void saveSettings(int loanDays, String fineRupees, int maxRenewals, String theme, String accent)
+            throws SQLException {
         if (loanDays < 1 || loanDays > 365) {
             throw new IllegalArgumentException("Loan period must be between 1 and 365 days");
         }
@@ -168,8 +173,11 @@ public final class LibraryService {
         if (!"dark".equals(theme) && !"light".equals(theme)) {
             throw new IllegalArgumentException("Choose a supported appearance");
         }
+        if (!List.of("teal", "cyan", "amber", "rose").contains(accent)) {
+            throw new IllegalArgumentException("Choose a supported accent colour");
+        }
         long paise = rupees.movePointRight(2).longValueExact();
-        repository.saveSettings(loanDays, paise, maxRenewals, theme);
+        repository.saveSettings(loanDays, paise, maxRenewals, theme, accent);
     }
 
     public void seedDemoData() throws SQLException {

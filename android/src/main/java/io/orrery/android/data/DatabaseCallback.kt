@@ -4,11 +4,20 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 class DatabaseCallback : RoomDatabase.Callback() {
-    override fun onCreate(db: SupportSQLiteDatabase) {
+    override fun onCreate(db: SupportSQLiteDatabase) = installDefaultsAndGuards(db)
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        // Applies append-only protections to installations created by earlier releases.
+        installDefaultsAndGuards(db)
+    }
+
+    private fun installDefaultsAndGuards(db: SupportSQLiteDatabase) {
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('loan_days','14')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('fine_per_day_paise','500')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('max_renewals','1')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('theme','dark')")
+        db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('accent','teal')")
+        db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('notifications_enabled','false')")
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_active_member_book ON loans(member_id,book_id) WHERE returned_on IS NULL")
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS books_copy_floor
             BEFORE UPDATE OF total_copies ON books
@@ -32,5 +41,11 @@ class DatabaseCallback : RoomDatabase.Callback() {
               OR NEW.amount_paise+COALESCE((SELECT SUM(amount_paise) FROM fine_payments WHERE loan_id=NEW.loan_id),0)
                  >(SELECT fine_paise FROM loans WHERE id=NEW.loan_id)
             BEGIN SELECT RAISE(ABORT,'payment exceeds a returned loan fine'); END""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS audit_log_no_update
+            BEFORE UPDATE ON audit_log
+            BEGIN SELECT RAISE(ABORT,'ORRERY audit history is append-only'); END""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS audit_log_no_delete
+            BEFORE DELETE ON audit_log
+            BEGIN SELECT RAISE(ABORT,'ORRERY audit history is append-only'); END""")
     }
 }

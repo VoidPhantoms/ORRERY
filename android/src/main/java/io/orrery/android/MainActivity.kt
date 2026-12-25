@@ -36,7 +36,15 @@ class MainActivity : ComponentActivity() {
                     OrreryViewModel(repository) as T
             })
             val settings by vm.settings.collectAsState()
-            OrreryTheme(settings["theme"] ?: "dark") {
+            LaunchedEffect(settings["notifications_enabled"]) {
+                if (settings.isNotEmpty()) {
+                    io.orrery.android.notifications.LocalAlertScheduler.sync(
+                        this@MainActivity,
+                        settings["notifications_enabled"] == "true"
+                    )
+                }
+            }
+            OrreryTheme(settings["theme"] ?: "dark", settings["accent"] ?: "teal") {
                 OrreryApp(vm)
             }
         }

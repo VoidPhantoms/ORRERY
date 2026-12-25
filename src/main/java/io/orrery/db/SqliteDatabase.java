@@ -35,19 +35,12 @@ public final class SqliteDatabase {
                         "SELECT 1 FROM schema_version WHERE version = 1")) {
                     applied = result.next();
                 }
-                if (!applied) {
-                    String migration;
-                    try (var input = getClass().getResourceAsStream("/db/migration/V1__initial_schema.sql")) {
-                        if (input == null) {
-                            throw new IOException("Database migration V1 is missing");
-                        }
-                        migration = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    }
-                    for (String sql : splitStatements(migration)) {
-                        statement.execute(sql);
-                    }
-                    statement.executeUpdate("INSERT INTO schema_version(version) VALUES (1)");
+                if (!applied) executeMigration(statement, 1, "/db/migration/V1__initial_schema.sql");
+                boolean auditMigrationApplied;
+                try (var result = statement.executeQuery("SELECT 1 FROM schema_version WHERE version = 2")) {
+                    auditMigrationApplied = result.next();
                 }
+                if (!auditMigrationApplied) executeMigration(statement, 2, "/db/migration/V2__audit_integrity.sql");
                 connection.commit();
             } catch (Exception exception) {
                 connection.rollback();
@@ -59,6 +52,27 @@ public final class SqliteDatabase {
                 }
                 throw new SQLException("Unable to apply database migration", exception);
             }
+        }
+        restrictPermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+    }
+
+    private void executeMigration(Statement statement, int version, String resource)
+            throws SQLException, IOException {
+        String migration;
+        try (var input = getClass().getResourceAsStream(resource)) {
+            if (input == null) throw new IOException("Database migration " + version + " is missing");
+            migration = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        for (String sql : splitStatements(migration)) statement.execute(sql);
+        statement.executeUpdate("INSERT INTO schema_version(version) VALUES (" + version + ")");
+    }
+
+    private static void restrictPermissions(Path path,
+            java.util.Set<java.nio.file.attribute.PosixFilePermission> permissions) {
+        try {
+            if (Files.exists(path)) Files.setPosixFilePermissions(path, permissions);
+        } catch (IOException | UnsupportedOperationException | SecurityException ignored) {
+            // Filesystems without POSIX permissions rely on operating-system account isolation.
         }
     }
 
@@ -84,6 +98,7 @@ public final class SqliteDatabase {
              Statement statement = connection.createStatement()) {
             statement.execute("VACUUM INTO '" + escaped + "'");
         }
+        restrictPermissions(target, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
     }
 
     public void restoreFrom(Path source) throws SQLException, IOException {
@@ -119,6 +134,7 @@ public final class SqliteDatabase {
             } catch (java.nio.file.AtomicMoveNotSupportedException exception) {
                 Files.move(staged, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
+            restrictPermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
             initialize();
         } finally {
             Files.deleteIfExists(staged);

@@ -1,21 +1,34 @@
 package io.orrery.android
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import io.orrery.android.data.entity.*
 import io.orrery.android.data.BackupManager
 import io.orrery.android.data.OrreryDatabase
@@ -24,31 +37,131 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
 
 @Composable
 fun DashboardScreen(vm: OrreryViewModel) {
     val stats by vm.dashboard.collectAsState()
+    val loans by vm.activityLoans.collectAsState()
     LaunchedEffect(Unit) { vm.refreshDashboard() }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Intelligence dashboard", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+
+    val days = remember(loans) {
+        val end = LocalDate.now()
+        (13 downTo 0).map { end.minusDays(it.toLong()) }
+    }
+    val issues = remember(loans, days) { days.map { day -> loans.count { it.issuedOn == day.toString() } } }
+    val returns = remember(loans, days) { days.map { day -> loans.count { it.returnedOn == day.toString() } } }
+
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Observatory", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Live view of your local library · Offline ready", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard("Titles", stats?.titleCount?.toString() ?: "—", Modifier.weight(1f))
                 StatCard("Available", stats?.availableCopies?.toString() ?: "—", Modifier.weight(1f))
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard("Total copies", stats?.totalCopies?.toString() ?: "—", Modifier.weight(1f))
                 StatCard("Borrowers", stats?.activeBorrowers?.toString() ?: "—", Modifier.weight(1f))
-                StatCard("Overdue", stats?.overdueLoans?.toString() ?: "—", Modifier.weight(1f))
             }
         }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard("Overdue", stats?.overdueLoans?.toString() ?: "—", Modifier.weight(1f))
+                StatCard("Due soon", stats?.dueSoonLoans?.toString() ?: "—", Modifier.weight(1f))
+            }
+        }
+        item {
+            if ((stats?.overdueLoans ?: 0) > 0 || (stats?.dueSoonLoans ?: 0) > 0) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Circulation needs attention", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(
+                            listOfNotNull(
+                                stats?.overdueLoans?.takeIf { it > 0 }?.let { "$it overdue" },
+                                stats?.dueSoonLoans?.takeIf { it > 0 }?.let { "$it due within 3 days" }
+                            ).joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+        }
+        item { ActivityChart(issues, returns) }
     }
 }
 
 @Composable
+private fun ActivityChart(issues: List<Int>, returns: List<Int>) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val reveal by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 850),
+        label = "activity-chart-reveal"
+    )
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Circulation activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Issues and returns · last 14 days", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Canvas(
+                Modifier.fillMaxWidth().height(154.dp).graphicsLayer {
+                    alpha = reveal
+                    translationY = 12f * (1f - reveal)
+                }
+            ) {
+                val inset = 8.dp.toPx()
+                val chartWidth = size.width - inset * 2
+                val chartHeight = size.height - inset * 2
+                val maxValue = maxOf(1, (issues + returns).maxOrNull() ?: 0)
+                for (line in 0..3) {
+                    val y = inset + chartHeight * line / 3f
+                    drawLine(
+                        color = secondary.copy(alpha = 0.18f),
+                        start = Offset(inset, y),
+                        end = Offset(inset + chartWidth, y),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+                fun pathFor(values: List<Int>): Path {
+                    val path = Path()
+                    values.forEachIndexed { index, value ->
+                        val x = inset + chartWidth * index / (values.size - 1).coerceAtLeast(1)
+                        val y = inset + chartHeight - (value.toFloat() / maxValue) * chartHeight
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    return path
+                }
+                if (issues.isNotEmpty()) drawPath(pathFor(issues), primary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                if (returns.isNotEmpty()) drawPath(pathFor(returns), secondary, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("●", color = primary)
+                    Text("Issues", style = MaterialTheme.typography.labelMedium)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("●", color = secondary)
+                    Text("Returns", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            if (issues.sum() + returns.sum() == 0) {
+                Text("No circulation recorded in this period yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+@Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(modifier.animateContentSize(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp)) { Text(label, style = MaterialTheme.typography.labelLarge); Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
     }
 }
@@ -249,6 +362,10 @@ fun SettingsScreen(vm: OrreryViewModel) {
     val scope = rememberCoroutineScope()
     val backupManager = remember { BackupManager(context, OrreryDatabase.get(context)) }
     var pendingRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.setNotificationsEnabled(true)
+        else vm.message.value = "Notification permission was not granted"
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
@@ -271,13 +388,51 @@ fun SettingsScreen(vm: OrreryViewModel) {
     var fine by remember(settings) { mutableStateOf(((settings["fine_per_day_paise"]?.toLongOrNull() ?: 500) / 100.0).toString()) }
     var renewals by remember(settings) { mutableStateOf(settings["max_renewals"] ?: "1") }
     var theme by remember(settings) { mutableStateOf(settings["theme"] ?: "dark") }
+    var accent by remember(settings) { mutableStateOf(settings["accent"] ?: "teal") }
+    val notificationsEnabled = settings["notifications_enabled"] == "true"
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("System", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         OutlinedTextField(loanDays, { loanDays = it }, label = { Text("Loan period (days)") })
         OutlinedTextField(fine, { fine = it }, label = { Text("Daily fine (INR)") })
         OutlinedTextField(renewals, { renewals = it }, label = { Text("Renewal limit") })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(theme == "dark", { theme = "dark" }, label = { Text("Dark") }); FilterChip(theme == "light", { theme = "light" }, label = { Text("Light") }) }
-        Button(onClick = { vm.saveSettings(loanDays.toIntOrNull() ?: 14, fine, renewals.toIntOrNull() ?: 1, theme) }) { Text("Save settings") }
+        Text("Appearance", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(theme == "system", { theme = "system" }, label = { Text("System") })
+            FilterChip(theme == "dark", { theme = "dark" }, label = { Text("Dark") })
+            FilterChip(theme == "light", { theme = "light" }, label = { Text("Light") })
+        }
+        Text("Accent colour", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FilterChip(accent == "teal", { accent = "teal" }, label = { Text("Teal") })
+            FilterChip(accent == "cyan", { accent = "cyan" }, label = { Text("Cyan") })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FilterChip(accent == "amber", { accent = "amber" }, label = { Text("Amber") })
+            FilterChip(accent == "rose", { accent = "rose" }, label = { Text("Rose") })
+        }
+        Button(onClick = { vm.saveSettings(loanDays.toIntOrNull() ?: 14, fine, renewals.toIntOrNull() ?: 1, theme, accent) }) { Text("Save settings") }
+        HorizontalDivider()
+        Text("Reminders", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Daily loan alerts", fontWeight = FontWeight.Medium)
+                Text("Checks overdue and next-3-day loans on this device. No network required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = notificationsEnabled,
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        vm.setNotificationsEnabled(false)
+                    } else if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        vm.setNotificationsEnabled(true)
+                    }
+                }
+            )
+        }
         HorizontalDivider()
         Text("Data safety", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

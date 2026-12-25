@@ -87,6 +87,8 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('fine_per_day_paise','500')")
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('max_renewals','1')")
             db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('theme','dark')")
+            db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('accent','teal')")
+            db.execSQL("INSERT INTO settings(setting_key,setting_value) VALUES ('notifications_enabled','false')")
             for (book in envelope.books) {
                 db.execSQL("INSERT OR REPLACE INTO books(isbn,title,author,publisher,category,shelf,total_copies,cover_path,archived) VALUES (?,?,?,?,?,?,?,?,?)",
                     arrayOf(LibraryValidation.normalizedIsbn(book.isbn),book.title,book.author,book.publisher,book.category,book.shelf,book.totalCopies,book.coverPath,if(book.archived)1 else 0))
@@ -108,6 +110,10 @@ class BackupManager(private val context: Context, private val database: OrreryDa
                     arrayOf(payment.amountPaise,payment.paidOn,payment.note,LibraryValidation.normalizedIsbn(payment.bookIsbn),payment.memberCode.trim().uppercase(),payment.issuedOn))
             }
             for ((key,value) in envelope.settings) db.execSQL("INSERT OR REPLACE INTO settings(setting_key,setting_value) VALUES (?,?)", arrayOf(key,value))
+            db.execSQL(
+                "INSERT INTO audit_log(happened_at,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
+                arrayOf(LocalDate.now().toString(), "backup-restored", "system", null, "JSON backup imported")
+            )
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -165,7 +171,9 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             require(paid <= loan.finePaise) { "The backup fine payments exceed a loan fine" }
             paidByLoan[key] = paid
         }
-        require(envelope.settings.keys.all { it in setOf("loan_days", "fine_per_day_paise", "max_renewals", "theme") }) {
+        require(envelope.settings.keys.all {
+            it in setOf("loan_days", "fine_per_day_paise", "max_renewals", "theme", "accent", "notifications_enabled")
+        }) {
             "The backup contains unsupported settings"
         }
         envelope.settings["loan_days"]?.let {
@@ -183,7 +191,11 @@ class BackupManager(private val context: Context, private val database: OrreryDa
                 "Invalid renewal limit in backup"
             }
         }
-        envelope.settings["theme"]?.let { require(it == "dark" || it == "light") { "Invalid theme in backup" } }
+        envelope.settings["theme"]?.let { require(it in setOf("dark", "light", "system")) { "Invalid theme in backup" } }
+        envelope.settings["accent"]?.let { require(it in setOf("teal", "cyan", "amber", "rose")) { "Invalid accent in backup" } }
+        envelope.settings["notifications_enabled"]?.let {
+            require(it == "true" || it == "false") { "Invalid notification setting in backup" }
+        }
     }
 
     companion object {

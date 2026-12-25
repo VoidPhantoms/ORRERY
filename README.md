@@ -15,7 +15,9 @@ The catalogue view:
 - **Members:** unique member IDs, profile management, active/inactive status, search and loan history.
 - **Circulation:** issue, renew and return; configurable due dates; daily INR fines; partial/final fine payments; and transaction history.
 - **Reports:** inventory, borrowing, overdue, fine, member-activity and audit reports; UTF-8 CSV export and printing.
-- **System:** configurable circulation policy and theme, SQLite backup/restore with integrity checks, and local audit history.
+- **System:** configurable circulation policy, dark/light appearance, four selectable accent palettes, SQLite backup/restore with integrity checks, and append-only local audit history.
+- **Android Observatory:** animated 14-day issue/return graph, circulation attention indicators and responsive inventory metrics.
+- **Offline reminders (Android):** opt-in daily local notifications for overdue and soon-due loans. These are device-scheduled alerts, not remote push notifications.
 
 Loan defaults are 14 days, ₹5 per overdue day and one renewal. Change them in **System**. Fines are calculated per calendar day after the due date; returning on the due date incurs no fine.
 For a guided preview, **System → Load demonstration data** adds a small sample collection and circulation history to an otherwise empty library. It is an explicit action and cannot be loaded over existing records.
@@ -43,7 +45,7 @@ The app creates its database on first launch. Set `-Dorrery.home=/path/to/data` 
 - `Ctrl+K` / `⌘K`: command palette with local book/member search and navigation.
 - `Ctrl+N`: add a catalogue title or member from the corresponding screen; otherwise opens Circulation.
 - `Esc`: collapse/expand the navigation rail.
-- Tables and the window resize with the available desktop space. Use the **System** screen to switch between dark and light appearance.
+- Tables and the window resize with the available desktop space. Use **System** to switch between dark/light appearance and select a teal, cyan, amber or rose accent.
 
 ## Build and installation
 
@@ -61,7 +63,9 @@ The platform packages include a Java runtime. From a checkout, use `mvn verify` 
 
 ## Data safety
 
-The SQLite database is local. Critical circulation and settings changes use database transactions and foreign-key constraints. Books or members with circulation history cannot be permanently removed; archive them instead. **System → Create backup** produces a consistent SQLite snapshot. Restore first validates the selected database and replaces the current file only after validation.
+The SQLite database is local. Critical circulation and settings changes use database transactions and foreign-key constraints. Audit entries are append-only through normal SQL access. Desktop database directories and backups receive owner-only POSIX permissions where supported; Android data remains in the app sandbox and Android Auto Backup is disabled. Books or members with circulation history cannot be permanently removed; archive them instead. **System → Create backup** produces a consistent SQLite snapshot. Restore validates the selected database before replacing the current file.
+
+These controls improve tamper resistance; they cannot stop a device owner, rooted device, administrator or someone with direct filesystem access from editing or replacing local database files. See [Security model](docs/SECURITY_MODEL.md).
 
 Database migrations live in `src/main/resources/db/migration`. Application services own validation and business rules; repository code owns prepared SQL and transaction boundaries. UI operations that access the database run on a dedicated worker thread.
 
