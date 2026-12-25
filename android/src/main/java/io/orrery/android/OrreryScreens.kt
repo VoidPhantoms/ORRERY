@@ -465,7 +465,7 @@ fun SettingsScreen(vm: OrreryViewModel) {
     var fine by remember(settings) { mutableStateOf(((settings["fine_per_day_paise"]?.toLongOrNull() ?: 500) / 100.0).toString()) }
     var renewals by remember(settings) { mutableStateOf(settings["max_renewals"] ?: "1") }
     var theme by remember(settings) { mutableStateOf(settings["theme"] ?: "dark") }
-    var accent by remember(settings) { mutableStateOf(settings["accent"] ?: "teal") }
+    var accent by remember(settings) { mutableStateOf(settings["accent"] ?: "crimson") }
     val notificationsEnabled = settings["notifications_enabled"] == "true"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("System", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -483,6 +483,7 @@ fun SettingsScreen(vm: OrreryViewModel) {
         }
         Text("Accent colour", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FilterChip(accent == "crimson", { accent = "crimson" }, label = { Text("Crimson") })
             FilterChip(accent == "teal", { accent = "teal" }, label = { Text("Teal") })
             FilterChip(accent == "cyan", { accent = "cyan" }, label = { Text("Cyan") })
         }
