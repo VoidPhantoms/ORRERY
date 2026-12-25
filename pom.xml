@@ -96,7 +96,7 @@
               </filters>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>io.orrery.ui.OrreryApp</mainClass>
+                  <mainClass>io.orrery.ui.OrreryLauncher</mainClass>
                 </transformer>
               </transformers>
             </configuration>

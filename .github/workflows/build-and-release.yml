@@ -117,7 +117,7 @@ jobs:
             APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.icns"
           fi
           COMMON=(--input package-input --dest dist --name ORRERY
-            --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryApp
+            --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryLauncher
             --app-version "$APP_VERSION" --vendor "VoidPhantoms"
             --description "Offline-first desktop library management"
             --icon "$APP_ICON")
@@ -150,7 +150,7 @@ jobs:
             APP_ICON="$RUNNER_TEMP/orrery-icons/orrery.icns"
           fi
           jpackage --input package-input --dest app-image --name ORRERY \
-            --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryApp \
+            --main-jar orrery-1.0.0.jar --main-class io.orrery.ui.OrreryLauncher \
             --app-version "$APP_VERSION" --vendor "VoidPhantoms" \
             --description "Offline-first desktop library management" \
             --icon "$APP_ICON" --type app-image
