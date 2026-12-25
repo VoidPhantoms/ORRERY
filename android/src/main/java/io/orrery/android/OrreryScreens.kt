@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
@@ -418,8 +419,20 @@ private fun MemberDialog(existing: MemberRow?, onClose: (Member?) -> Unit) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(code, { if (it.length <= 40) code = it }, label = { Text("Student ID / Admission number") }, singleLine = true)
             OutlinedTextField(name, { if (it.length <= 120) name = it }, label = { Text("Student full name") }, singleLine = true)
-            OutlinedTextField(className, { if (it.length <= 40) className = it }, label = { Text("Class (e.g. Class 8, Nursery)") }, singleLine = true)
-            OutlinedTextField(section, { if (it.length <= 40) section = it }, label = { Text("Section (e.g. A, B)") }, singleLine = true)
+            OutlinedTextField(
+                className,
+                { if (it.length <= 40) className = it },
+                modifier = Modifier.testTag("student-class-input"),
+                label = { Text("Class (e.g. Class 8, Nursery)") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                section,
+                { if (it.length <= 40) section = it },
+                modifier = Modifier.testTag("student-section-input"),
+                label = { Text("Section (e.g. A, B)") },
+                singleLine = true
+            )
             OutlinedTextField(email, { if (it.length <= 254) email = it }, label = { Text("Email (optional)") }, singleLine = true)
             OutlinedTextField(phone, { if (it.length <= 40) phone = it }, label = { Text("Phone (optional)") }, singleLine = true)
             OutlinedTextField(details, { if (it.length <= 500) details = it }, label = { Text("Other student details (optional)") })
