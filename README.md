@@ -45,7 +45,7 @@ The app creates its database on first launch. Set `-Dorrery.home=/path/to/data` 
 - `Ctrl+K` / `⌘K`: command palette with local book/member search and navigation.
 - `Ctrl+N`: add a catalogue title or member from the corresponding screen; otherwise opens Circulation.
 - `Esc`: collapse/expand the navigation rail.
-- Tables and the window resize with the available desktop space. Use **System** to switch between dark/light appearance and select a teal, cyan, amber or rose accent.
+- Tables and the window resize with the available desktop space. Use **System** to switch between dark/light appearance and select one of five accents: crimson, teal, cyan, amber or rose.
 
 ## Build and installation
 
@@ -94,7 +94,7 @@ See [Architecture](docs/ARCHITECTURE.md) for data flow, invariants and packaging
 
 The Android application is in [`android/`](android/) and uses Kotlin, Jetpack Compose, Material 3, AndroidX, Room and Gradle Kotlin DSL. It is fully offline and maintains the desktop-compatible catalogue, student class/section, issue-time student identity, circulation, settings and audit data model. JSON backups are documented in [DATA_COMPATIBILITY.md](docs/DATA_COMPATIBILITY.md).
 
-Build locally with JDK 17 and Android SDK 35:
+Build locally with JDK 17 and Android SDK 36:
 
 ```sh
 ./gradlew :android:assembleDebug
@@ -102,4 +102,4 @@ Build locally with JDK 17 and Android SDK 35:
 ./gradlew :android:testDebugUnitTest :android:lintDebug
 ```
 
-The Android CI artifact contains `ORRERY-Android-v1.0.0.apk` (installable debug APK), `ORRERY-debug.apk` (same APK with a shorter name), and `ORRERY-Android-v1.0.0.aab` (debug App Bundle). Gradle's module output filenames can vary, so the workflow discovers the generated APK/AAB instead of assuming a fixed filename. A signed release APK/AAB is emitted only when the repository's release-keystore secrets are configured.
+The Android CI artifact includes `ORRERY-Android-v1.0.0-debug.apk` (installable debug APK) and `ORRERY-Android-v1.0.0-debug.aab` (debug App Bundle). Release APK/AAB files are included only when all four repository release-signing secrets are configured; otherwise the workflow clearly identifies the outputs as debug builds. Gradle's module output filenames can vary, so CI discovers the generated files instead of assuming fixed module paths.

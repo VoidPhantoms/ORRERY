@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 
 /**
  * Exercises the real Compose navigation, register/catalogue/issue workflow
- * and immutable issue-time student identity on a clean API 35 emulator.
+ * and immutable issue-time student identity on a clean API 36 emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class LibraryWorkflowUiTest {
