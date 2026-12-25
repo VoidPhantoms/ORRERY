@@ -67,6 +67,12 @@ class LibraryWorkflowUiTest {
         tapTab("Circulation")
         compose.onNodeWithText("Emulator Student").assertExists()
         compose.onNodeWithText("Class 8 · Section B").assertExists()
+
+        // The supplied Crimson preset must persist through the settings repository.
+        compose.onNodeWithContentDescription("System settings").performClick()
+        compose.onNodeWithText("Crimson").performClick()
+        compose.onNodeWithText("Save settings").performClick()
+        waitForText("Settings saved")
     }
 
     private fun tapTab(label: String) {
