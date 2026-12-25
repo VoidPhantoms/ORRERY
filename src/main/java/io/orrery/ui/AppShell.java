@@ -1207,15 +1207,39 @@ public final class AppShell extends BorderPane {
         TableColumn<T, String> column = new TableColumn<>(heading);
         column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyStringWrapper(
                 value.apply(cell.getValue())));
-        if (List.of("ISBN", "LOAN", "STUDENT ID", "ID", "ISSUED", "DUE", "RETURNED",
-                "FINE", "PAID", "BALANCE", "DATE").contains(heading)) {
+        boolean monoColumn = List.of("ISBN", "LOAN", "STUDENT ID", "ID", "ISSUED", "DUE", "RETURNED",
+                "FINE", "PAID", "BALANCE", "DATE").contains(heading);
+        boolean stateColumn = List.of("STATE", "STATUS").contains(heading);
+        boolean fineColumn = "FINE".equals(heading);
+        if (monoColumn || stateColumn) {
             column.setCellFactory(ignored -> new javafx.scene.control.TableCell<>() {
                 {
-                    getStyleClass().add("mono-cell");
+                    if (monoColumn) getStyleClass().add("mono-cell");
                 }
                 @Override
                 protected void updateItem(String item, boolean empty) {
                     super.updateItem(item, empty);
+                    getStyleClass().removeAll("status-warning", "status-ok", "status-error");
+                    if (!empty && item != null) {
+                        if (stateColumn) {
+                            String state = item.toUpperCase(Locale.ROOT);
+                            if (state.contains("OVERDUE") || state.contains("DUE") || state.contains("UNPAID")) {
+                                getStyleClass().add("status-warning");
+                            } else if (state.contains("RETURNED") || state.contains("AVAILABLE") ||
+                                    state.equals("ACTIVE") || state.equals("PAID")) {
+                                getStyleClass().add("status-ok");
+                            }
+                        } else if (fineColumn) {
+                            String amount = item.replaceAll("[^0-9.]", "");
+                            try {
+                                if (!amount.isBlank() && Double.parseDouble(amount) > 0) {
+                                    getStyleClass().add("status-warning");
+                                }
+                            } catch (NumberFormatException ignoredAmount) {
+                                // Keep an unparseable display value neutral instead of hiding it.
+                            }
+                        }
+                    }
                     setText(empty ? null : item);
                 }
             });
