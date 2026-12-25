@@ -4,6 +4,10 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 internal object LibraryValidation {
+    private val supportedAccents = setOf("crimson", "teal", "cyan", "amber", "rose")
+
+    fun isSupportedAccent(value: String): Boolean = value in supportedAccents
+
     fun requiredStudentPlacement(value: String, label: String): String {
         val clean = value.trim()
         require(clean.isNotEmpty()) { "$label is required for student registration" }
