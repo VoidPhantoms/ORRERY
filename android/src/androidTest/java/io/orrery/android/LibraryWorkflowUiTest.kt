@@ -103,6 +103,7 @@ class LibraryWorkflowUiTest {
 
         // Change the student's current placement after issue.
         tapTab("Students")
+        waitForContentDescription("Edit student Emulator Student")
         compose.onNodeWithContentDescription("Edit student Emulator Student").performClick()
         waitForText("Edit student")
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextClearance()
@@ -197,6 +198,12 @@ class LibraryWorkflowUiTest {
     private fun waitForText(value: String, substring: Boolean = false) {
         compose.waitUntil(timeoutMillis = 15_000) {
             compose.onAllNodesWithText(value, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForContentDescription(value: String) {
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithContentDescription(value).fetchSemanticsNodes().isNotEmpty()
         }
     }
 }
