@@ -14,7 +14,7 @@
 | ORR-04 | Low | Small displays could clip forms/settings and invalid numeric settings silently used defaults. | Fixed: scrollable forms/settings, numeric keyboards and explicit invalid-input messages. |
 | ORR-05 | Low | A plaintext temporary backup could remain cached after export. | Fixed: unique staging file is removed in a finally block. |
 | ORR-06 | Low | Reports exported the current filtered view rather than the full library. | Fixed: full independent report data streams. |
-| ORR-07 | Low | Restore did not record an audit event. | Fixed: a backup-restored ledger event is added transactionally. |
+| ORR-07 | Low | Independent review caught a duplicate restore audit entry introduced by the first patch. | Fixed before final validation: retain the existing single transactional backup-restored entry. |
 | ORR-08 | Medium | Database and Android JSON backups are not application-layer encrypted. | Residual risk documented. |
 | ORR-09 | Medium | Offline single-device mode has no app sign-in or role-based access. | Product/deployment limitation documented. |
 | ORR-10 | Medium | Local append-only triggers are not cryptographic tamper evidence against device owner/root/admin. | Boundary documented. |

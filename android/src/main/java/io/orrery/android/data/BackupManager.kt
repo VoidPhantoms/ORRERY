@@ -141,10 +141,6 @@ class BackupManager(private val context: Context, private val database: OrreryDa
                 "INSERT INTO audit_log(happened_at,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
                 arrayOf(LocalDate.now().toString(), "backup-restored", "system", null, "JSON backup imported")
             )
-            db.execSQL(
-                "INSERT INTO audit_log(happened_at,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
-                arrayOf(LocalDate.now().toString(), "backup-restored", "system", null, "Library data restored from an ORRERY JSON backup")
-            )
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
