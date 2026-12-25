@@ -16,7 +16,7 @@ class DatabaseCallback : RoomDatabase.Callback() {
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('fine_per_day_paise','500')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('max_renewals','1')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('theme','dark')")
-        db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('accent','teal')")
+        db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('accent','crimson')")
         db.execSQL("INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('notifications_enabled','false')")
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_active_member_book ON loans(member_id,book_id) WHERE returned_on IS NULL")
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS books_copy_floor
