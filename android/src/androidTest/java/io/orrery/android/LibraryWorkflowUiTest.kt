@@ -1,6 +1,7 @@
 package io.orrery.android
 
 import androidx.compose.ui.test.*
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,19 +33,27 @@ class LibraryWorkflowUiTest {
         tapTab("Students")
         compose.onNodeWithText("Register student").performClick()
         compose.onNodeWithText("Student ID / Admission number").performTextInput("ST-EMULATOR-001")
+        closeSoftKeyboard()
         compose.onNodeWithText("Student full name").performTextInput("Emulator Student")
+        closeSoftKeyboard()
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextInput("Class 8")
+        closeSoftKeyboard()
         compose.onNodeWithText("Section (e.g. A, B)").performTextInput("B")
+        closeSoftKeyboard()
         compose.onNodeWithText("Save student").performClick()
         waitForText("Emulator Student")
 
         // A non-matching catalogue search must not filter the issue picker.
         tapTab("Catalogue")
         compose.onNodeWithText("Search title, author, ISBN, shelf…").performTextInput("no matching title")
+        closeSoftKeyboard()
         compose.onNodeWithText("Add title").performClick()
         compose.onNodeWithText("ISBN").performTextInput("9780306406157")
+        closeSoftKeyboard()
         compose.onNodeWithText("Title").performTextInput("Emulator Smoke Book")
+        closeSoftKeyboard()
         compose.onNodeWithText("Author").performTextInput("Test Author")
+        closeSoftKeyboard()
         compose.onNodeWithText("Save").performClick()
 
         // Issue the book using the independent, unfiltered picker streams.
@@ -96,9 +105,13 @@ class LibraryWorkflowUiTest {
         tapTab("Students")
         compose.onNodeWithText("Emulator Student").performClick()
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextClearance()
+        closeSoftKeyboard()
         compose.onNodeWithText("Class (e.g. Class 8, Nursery)").performTextInput("Class 9")
+        closeSoftKeyboard()
         compose.onNodeWithText("Section (e.g. A, B)").performTextClearance()
+        closeSoftKeyboard()
         compose.onNodeWithText("Section (e.g. A, B)").performTextInput("C")
+        closeSoftKeyboard()
         compose.onNodeWithText("Save changes").performClick()
         assertStudentPlacement("Class 9", "C")
 
@@ -114,8 +127,11 @@ class LibraryWorkflowUiTest {
         waitForText("RETURNED")
         compose.onNodeWithContentDescription("Settle fine Emulator Smoke Book").performClick()
         compose.onNodeWithText("Payment amount (INR)").performTextClearance()
+        closeSoftKeyboard()
         compose.onNodeWithText("Payment amount (INR)").performTextInput("5.00")
+        closeSoftKeyboard()
         compose.onNodeWithText("Note (optional)").performTextInput("Partial payment")
+        closeSoftKeyboard()
         compose.onNodeWithText("Record payment").performClick()
         waitForText("Payment recorded")
         val afterPayment = runBlocking {
