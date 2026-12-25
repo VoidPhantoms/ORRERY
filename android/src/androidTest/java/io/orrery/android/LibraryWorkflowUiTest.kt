@@ -149,7 +149,9 @@ class LibraryWorkflowUiTest {
     }
 
     private fun tapTab(label: String) {
-        compose.onNodeWithContentDescription(label).performClick()
+        // NavigationBar and NavigationRail expose destination captions as text;
+        // the icon content description is not a stable selector across Material 3 versions.
+        compose.onAllNodesWithText(label, useUnmergedTree = true).onLast().performClick()
     }
 
     private fun openSystemSettings() {
