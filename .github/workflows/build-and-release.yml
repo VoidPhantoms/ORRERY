@@ -182,15 +182,6 @@ jobs:
           fi
           tar -tzf dist-app-image/*.tar.gz >/dev/null
 
-      - name: Upload desktop screen captures
-        if: always() && runner.os == 'Linux'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: desktop-screen-smoke
-          path: ${{ runner.temp }}/orrery-desktop-smoke/
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Upload desktop app bundle
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
