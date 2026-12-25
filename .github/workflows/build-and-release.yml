@@ -240,6 +240,16 @@ jobs:
         shell: bash
         run: bash .github/scripts/gradle-retry.sh :android:assembleDebug :android:bundleDebug
 
+      - name: Publish installable Android debug builds
+        uses: actions/upload-artifact@ea8adb8b615ec21e075a8e4a0e6f164938a0d2c # v4
+        with:
+          name: orrery-android-debug-build
+          path: |
+            android/build/outputs/apk/debug/*.apk
+            android/build/outputs/bundle/debug/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Enable KVM for Android emulator
         shell: bash
         run: |
