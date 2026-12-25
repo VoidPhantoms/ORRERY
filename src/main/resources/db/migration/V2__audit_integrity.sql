@@ -1,5 +1,5 @@
 -- Append-only audit history for normal application SQL access.
-INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('accent', 'teal');
+INSERT OR IGNORE INTO settings(setting_key, setting_value) VALUES ('accent', 'crimson');
 
 CREATE TRIGGER IF NOT EXISTS audit_log_no_update
 BEFORE UPDATE ON audit_log
