@@ -168,6 +168,25 @@ class LibraryServiceTest {
     }
 
     @Test
+    void activeOverdueLoansShowAccruedFineInLedgerAndFineReport() throws Exception {
+        long bookId = addBook("9780306406157", "Cosmos", 1);
+        long memberId = addMember("ST-001", "Ada Lovelace");
+        Loan issued = service.issue(bookId, memberId);
+        LocalDate afterThreeOverdueDays = issued.dueOn().plusDays(3);
+        LibraryService overdueService = serviceOn(afterThreeOverdueDays);
+
+        Loan activeOverdue = overdueService.loans("All", "ST-001").getFirst();
+        assertTrue(activeOverdue.overdue(afterThreeOverdueDays));
+        assertEquals(1500, activeOverdue.outstandingFinePaise());
+
+        var fineReport = overdueService.report("Fines");
+        assertEquals(2, fineReport.size());
+        assertEquals(Long.toString(issued.id()), fineReport.get(1)[0]);
+        assertEquals("15.00", fineReport.get(1)[5]);
+        assertEquals("15.00", fineReport.get(1)[7]);
+    }
+
+    @Test
     void requiresClassAndSectionAndPreservesTheIssueTimeSnapshot() throws Exception {
         assertThrows(IllegalArgumentException.class, () ->
                 service.saveMember(new MemberDraft(0, "ST-100", "Student One", "", "", "", "", "A")));

@@ -72,20 +72,27 @@ fun DashboardScreen(vm: OrreryViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard("Titles", stats?.titleCount?.toString() ?: "—", Modifier.weight(1f))
-                StatCard("Available", stats?.availableCopies?.toString() ?: "—", Modifier.weight(1f), MaterialTheme.colorScheme.tertiary)
+                StatCard(
+                    "Available copies",
+                    stats?.let { "${it.availableCopies} / ${it.totalCopies}" } ?: "—",
+                    Modifier.weight(1f),
+                    MaterialTheme.colorScheme.tertiary
+                )
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("Total copies", stats?.totalCopies?.toString() ?: "—", Modifier.weight(1f))
-                StatCard("Borrowers", stats?.activeBorrowers?.toString() ?: "—", Modifier.weight(1f))
+                StatCard("Active borrowers", stats?.activeBorrowers?.toString() ?: "—", Modifier.weight(1f))
+                StatCard("Overdue loans", stats?.overdueLoans?.toString() ?: "—", Modifier.weight(1f), MaterialTheme.colorScheme.secondary)
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("Overdue", stats?.overdueLoans?.toString() ?: "—", Modifier.weight(1f))
-                StatCard("Due soon", stats?.dueSoonLoans?.toString() ?: "—", Modifier.weight(1f))
-            }
+            StatCard(
+                "Outstanding fines",
+                stats?.let { String.format(java.util.Locale.ROOT, "₹%.2f", it.outstandingFinePaise / 100.0) } ?: "—",
+                Modifier.fillMaxWidth(),
+                MaterialTheme.colorScheme.primary
+            )
         }
         item {
             if ((stats?.overdueLoans ?: 0) > 0 || (stats?.dueSoonLoans ?: 0) > 0) {

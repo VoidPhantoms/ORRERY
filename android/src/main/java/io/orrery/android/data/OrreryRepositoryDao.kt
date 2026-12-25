@@ -40,8 +40,17 @@ interface OrreryRepositoryDao {
 
     @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,
         l.student_name_snapshot AS memberName,m.member_code AS memberCode,l.class_snapshot AS className,l.section_snapshot AS section,
-        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
-        l.fine_paise-COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,l.renewals
+        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,
+        CASE WHEN l.returned_on IS NULL AND l.due_on<:today
+             THEN CAST(julianday(:today)-julianday(l.due_on) AS INTEGER) *
+                  COALESCE((SELECT CAST(setting_value AS INTEGER) FROM settings WHERE setting_key='fine_per_day_paise'),500)
+             ELSE l.fine_paise END AS finePaise,
+        (CASE WHEN l.returned_on IS NULL AND l.due_on<:today
+             THEN CAST(julianday(:today)-julianday(l.due_on) AS INTEGER) *
+                  COALESCE((SELECT CAST(setting_value AS INTEGER) FROM settings WHERE setting_key='fine_per_day_paise'),500)
+             ELSE l.fine_paise END)
+             - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,
+        l.renewals
         FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
         WHERE (:filter='All' OR (:filter='Active' AND l.returned_on IS NULL) OR (:filter='Overdue' AND l.returned_on IS NULL AND l.due_on<:today) OR (:filter='Returned' AND l.returned_on IS NOT NULL))
         AND (:query='' OR b.title LIKE '%'||:query||'%' OR l.student_name_snapshot LIKE '%'||:query||'%'
@@ -50,11 +59,20 @@ interface OrreryRepositoryDao {
     fun loans(filter: String, query: String, today: String): Flow<List<LoanRow>>
     @Query("""SELECT l.id,l.book_id AS bookId,l.member_id AS memberId,b.title AS bookTitle,
         l.student_name_snapshot AS memberName,m.member_code AS memberCode,l.class_snapshot AS className,l.section_snapshot AS section,
-        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,l.fine_paise AS finePaise,
-        l.fine_paise-COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,l.renewals
+        l.issued_on AS issuedOn,l.due_on AS dueOn,l.returned_on AS returnedOn,
+        CASE WHEN l.returned_on IS NULL AND l.due_on<:today
+             THEN CAST(julianday(:today)-julianday(l.due_on) AS INTEGER) *
+                  COALESCE((SELECT CAST(setting_value AS INTEGER) FROM settings WHERE setting_key='fine_per_day_paise'),500)
+             ELSE l.fine_paise END AS finePaise,
+        (CASE WHEN l.returned_on IS NULL AND l.due_on<:today
+             THEN CAST(julianday(:today)-julianday(l.due_on) AS INTEGER) *
+                  COALESCE((SELECT CAST(setting_value AS INTEGER) FROM settings WHERE setting_key='fine_per_day_paise'),500)
+             ELSE l.fine_paise END)
+             - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) AS outstandingFinePaise,
+        l.renewals
         FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
         WHERE l.member_id=:memberId ORDER BY l.issued_on DESC,l.id DESC""")
-    fun memberLoans(memberId: Long): Flow<List<LoanRow>>
+    fun memberLoans(memberId: Long, today: String): Flow<List<LoanRow>>
     @Query("SELECT * FROM loans WHERE id=:id") suspend fun loan(id: Long): Loan?
     @Query("SELECT COUNT(*) FROM loans WHERE book_id=:bookId AND member_id=:memberId AND returned_on IS NULL") suspend fun duplicateLoan(bookId: Long, memberId: Long): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertLoan(loan: Loan): Long
@@ -69,6 +87,15 @@ interface OrreryRepositoryDao {
     @Query("SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on<:today") suspend fun overdueCount(today: String): Int
     @Query("SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on>=:today AND due_on<=:throughDate")
     suspend fun dueSoonCount(today: String, throughDate: String): Int
+    @Query("""SELECT COALESCE(SUM(
+        CASE WHEN l.returned_on IS NULL AND l.due_on<:today
+             THEN CAST(julianday(:today)-julianday(l.due_on) AS INTEGER) *
+                  COALESCE((SELECT CAST(setting_value AS INTEGER) FROM settings WHERE setting_key='fine_per_day_paise'),500)
+             ELSE l.fine_paise END
+        - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0)
+        ),0) FROM loans l
+        WHERE l.returned_on IS NOT NULL OR l.due_on<:today""")
+    suspend fun outstandingFinePaise(today: String): Long
     @Query("SELECT setting_value FROM settings WHERE setting_key=:key") suspend fun setting(key: String): String?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSetting(setting: Setting)
     @Query("SELECT * FROM settings") suspend fun settings(): List<Setting>

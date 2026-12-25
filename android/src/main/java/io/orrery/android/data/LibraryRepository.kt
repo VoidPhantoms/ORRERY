@@ -14,7 +14,7 @@ class LibraryRepository(private val database: OrreryDatabase) {
         dao.members(query, if (includeInactive) 1 else 0)
     fun loans(filter: String = "All", query: String = "") =
         dao.loans(filter, query, LocalDate.now().toString())
-    fun memberLoans(id: Long) = dao.memberLoans(id)
+    fun memberLoans(id: Long) = dao.memberLoans(id, LocalDate.now().toString())
     fun categories() = dao.categories()
 
     suspend fun saveBook(book: Book) {
@@ -201,11 +201,12 @@ class LibraryRepository(private val database: OrreryDatabase) {
         totalCopies = dao.totalCopies(),
         activeBorrowers = dao.activeBorrowers(),
         overdueLoans = dao.overdueCount(today.toString()),
-        dueSoonLoans = dao.dueSoonCount(today.toString(), today.plusDays(3).toString())
+        dueSoonLoans = dao.dueSoonCount(today.toString(), today.plusDays(3).toString()),
+        outstandingFinePaise = dao.outstandingFinePaise(today.toString())
     )
 
     private suspend fun loanRow(id: Long): LoanRow {
-        val loans = dao.memberLoans(dao.loan(id)?.memberId ?: 0).first()
+        val loans = dao.memberLoans(dao.loan(id)?.memberId ?: 0, LocalDate.now().toString()).first()
         return loans.first { it.id == id }
     }
     private suspend fun audit(action: String, type: String, id: Long?, details: String) =
@@ -219,5 +220,6 @@ data class Dashboard(
     val totalCopies: Int,
     val activeBorrowers: Int,
     val overdueLoans: Int,
-    val dueSoonLoans: Int
+    val dueSoonLoans: Int,
+    val outstandingFinePaise: Long
 )

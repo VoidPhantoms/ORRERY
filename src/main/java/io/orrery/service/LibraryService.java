@@ -142,7 +142,7 @@ public final class LibraryService {
     }
 
     public List<Loan> memberLoans(long memberId) throws SQLException {
-        return repository.findLoansForMember(memberId);
+        return repository.findLoansForMember(memberId, today());
     }
 
     public DashboardStats dashboard() throws SQLException {
@@ -211,7 +211,7 @@ public final class LibraryService {
             case "Inventory" -> repository.inventoryReport();
             case "Overdue" -> repository.loanReport(today(), "Overdue");
             case "Borrowing" -> repository.loanReport(today(), "All");
-            case "Fines" -> repository.fineReport();
+            case "Fines" -> repository.fineReport(today());
             case "Member activity" -> repository.memberActivityReport(today());
             case "Audit history" -> repository.auditHistory();
             default -> throw new IllegalArgumentException("Unknown report type");

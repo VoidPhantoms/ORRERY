@@ -400,21 +400,29 @@ public final class LibraryRepository {
             case "Returned" -> "l.returned_on IS NOT NULL";
             default -> "1=1";
         };
+        String assessedFine = """
+                CASE WHEN l.returned_on IS NULL AND l.due_on < ?
+                     THEN CAST(julianday(?) - julianday(l.due_on) AS INTEGER) *
+                          CAST(COALESCE((SELECT setting_value FROM settings WHERE setting_key='fine_per_day_paise'),'500') AS INTEGER)
+                     ELSE l.fine_paise END
+                """;
         String query = """
                 SELECT l.*, b.title AS book_title,
                        l.student_name_snapshot AS member_name,
                        l.class_snapshot AS member_class,
                        l.section_snapshot AS member_section,
-                       l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
+                       %s - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                            WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                 FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
                 WHERE %s AND (? = '' OR b.title LIKE ? OR l.student_name_snapshot LIKE ?
                     OR m.member_code LIKE ? OR l.class_snapshot LIKE ? OR l.section_snapshot LIKE ?)
                 ORDER BY l.issued_on DESC, l.id DESC
-                """.formatted(state);
+                """.formatted(assessedFine, state);
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement(query)) {
-            int offset = 1;
+            statement.setString(1, today.toString());
+            statement.setString(2, today.toString());
+            int offset = 3;
             if (filter.equals("Overdue")) {
                 statement.setString(offset++, today.toString());
             }
@@ -428,32 +436,34 @@ public final class LibraryRepository {
             statement.setString(offset, pattern);
             try (ResultSet result = statement.executeQuery()) {
                 List<Loan> loans = new ArrayList<>();
-                while (result.next()) {
-                    loans.add(mapLoan(result));
-                }
+                while (result.next()) loans.add(mapLoan(result));
                 return loans;
             }
         }
     }
 
-    public List<Loan> findLoansForMember(long memberId) throws SQLException {
+    public List<Loan> findLoansForMember(long memberId, LocalDate today) throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT l.*, b.title AS book_title,
                        l.student_name_snapshot AS member_name,
                        l.class_snapshot AS member_class,
                        l.section_snapshot AS member_section,
-                            l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
+                       CASE WHEN l.returned_on IS NULL AND l.due_on < ?
+                            THEN CAST(julianday(?) - julianday(l.due_on) AS INTEGER) *
+                                 CAST(COALESCE((SELECT setting_value FROM settings WHERE setting_key='fine_per_day_paise'),'500') AS INTEGER)
+                            ELSE l.fine_paise END
+                            - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
                                 WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                      FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
                      WHERE l.member_id=? ORDER BY l.issued_on DESC, l.id DESC
                      """)) {
-            statement.setLong(1, memberId);
+            statement.setString(1, today.toString());
+            statement.setString(2, today.toString());
+            statement.setLong(3, memberId);
             try (ResultSet result = statement.executeQuery()) {
                 List<Loan> loans = new ArrayList<>();
-                while (result.next()) {
-                    loans.add(mapLoan(result));
-                }
+                while (result.next()) loans.add(mapLoan(result));
                 return loans;
             }
         }
@@ -492,7 +502,7 @@ public final class LibraryRepository {
                     overdue = result.getInt(1);
                 }
             }
-            List<Loan> recent = recentLoans(connection);
+            List<Loan> recent = recentLoans(connection, today);
             List<DashboardStats.PopularBook> popular = popularBooks(connection);
             List<DashboardStats.DailyActivity> trend = activityTrend(connection, today);
             return new DashboardStats(titles, available, total, borrowers, overdue,
@@ -649,8 +659,7 @@ public final class LibraryRepository {
 
     public List<String[]> loanReport(LocalDate today, String filter) throws SQLException {
         List<Loan> loans = findLoans(filter, "", today);
-        long dailyFine = filter.equals("Overdue")
-                ? Long.parseLong(settings().getOrDefault("fine_per_day_paise", "500")) : 0;
+        long dailyFine = Long.parseLong(settings().getOrDefault("fine_per_day_paise", "500"));
         List<String[]> rows = new ArrayList<>();
         rows.add(new String[]{"Loan ID", "Title", "Student", "Class", "Section", "Issued", "Due", "Returned", "Fine (INR)", "Status"});
         for (Loan loan : loans) {
@@ -666,28 +675,36 @@ public final class LibraryRepository {
         return rows;
     }
 
-    public List<String[]> fineReport() throws SQLException {
+    public List<String[]> fineReport(LocalDate today) throws SQLException {
         try (Connection connection = database.openConnection();
              PreparedStatement statement = connection.prepareStatement("""
                      SELECT l.id, b.title, l.student_name_snapshot,
                             COALESCE(NULLIF(l.class_snapshot, ''), 'Not recorded') AS student_class,
                             COALESCE(NULLIF(l.section_snapshot, ''), 'Not recorded') AS student_section,
-                            l.fine_paise,
+                            CASE WHEN l.returned_on IS NULL AND l.due_on < ?
+                                 THEN CAST(julianday(?) - julianday(l.due_on) AS INTEGER) *
+                                      CAST(COALESCE((SELECT setting_value FROM settings WHERE setting_key='fine_per_day_paise'),'500') AS INTEGER)
+                                 ELSE l.fine_paise END AS assessed_fine,
                             COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p WHERE p.loan_id=l.id),0) paid
                      FROM loans l JOIN books b ON b.id=l.book_id
-                     WHERE l.fine_paise > 0 ORDER BY l.returned_on DESC
-                     """);
-             ResultSet result = statement.executeQuery()) {
-            List<String[]> rows = new ArrayList<>();
-            rows.add(new String[]{"Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"});
-            while (result.next()) {
-                long fine = result.getLong("fine_paise");
-                long paid = result.getLong("paid");
-                rows.add(new String[]{Long.toString(result.getLong("id")), result.getString("title"),
-                        result.getString("student_name_snapshot"), result.getString("student_class"),
-                        result.getString("student_section"), money(fine), money(paid), money(fine - paid)});
+                     WHERE l.fine_paise > 0 OR (l.returned_on IS NULL AND l.due_on < ?)
+                     ORDER BY l.returned_on DESC, l.due_on ASC, l.id DESC
+                     """)) {
+            statement.setString(1, today.toString());
+            statement.setString(2, today.toString());
+            statement.setString(3, today.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                List<String[]> rows = new ArrayList<>();
+                rows.add(new String[]{"Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"});
+                while (result.next()) {
+                    long fine = result.getLong("assessed_fine");
+                    long paid = result.getLong("paid");
+                    rows.add(new String[]{Long.toString(result.getLong("id")), result.getString("title"),
+                            result.getString("student_name_snapshot"), result.getString("student_class"),
+                            result.getString("student_section"), money(fine), money(paid), money(fine - paid)});
+                }
+                return rows;
             }
-            return rows;
         }
     }
 
@@ -755,23 +772,28 @@ public final class LibraryRepository {
         return Math.addExact(closedFine, activeFine);
     }
 
-    private List<Loan> recentLoans(Connection connection) throws SQLException {
+    private List<Loan> recentLoans(Connection connection, LocalDate today) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT l.*, b.title AS book_title,
                        l.student_name_snapshot AS member_name,
                        l.class_snapshot AS member_class,
                        l.section_snapshot AS member_section,
-                       l.fine_paise - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
-                           WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
+                       CASE WHEN l.returned_on IS NULL AND l.due_on < ?
+                            THEN CAST(julianday(?) - julianday(l.due_on) AS INTEGER) *
+                                 CAST(COALESCE((SELECT setting_value FROM settings WHERE setting_key='fine_per_day_paise'),'500') AS INTEGER)
+                            ELSE l.fine_paise END
+                            - COALESCE((SELECT SUM(p.amount_paise) FROM fine_payments p
+                                WHERE p.loan_id=l.id),0) AS outstanding_fine_paise
                 FROM loans l JOIN books b ON b.id=l.book_id JOIN members m ON m.id=l.member_id
                 ORDER BY COALESCE(l.returned_on, l.issued_on) DESC, l.id DESC LIMIT 7
-                """);
-             ResultSet result = statement.executeQuery()) {
-            List<Loan> loans = new ArrayList<>();
-            while (result.next()) {
-                loans.add(mapLoan(result));
+                """)) {
+            statement.setString(1, today.toString());
+            statement.setString(2, today.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                List<Loan> loans = new ArrayList<>();
+                while (result.next()) loans.add(mapLoan(result));
+                return loans;
             }
-            return loans;
         }
     }
 
