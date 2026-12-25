@@ -287,8 +287,10 @@ jobs:
                           message = (failure.text or failure.attrib.get("message", "")).strip()
                           if message:
                               lines.extend(["", f"  - **{case.attrib.get('name', 'Test failure')}**", "```text", message[:4000], "```"])
+          report = "\n".join(lines)
+          print(report)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("\n".join(lines) + "\n")
+              summary.write(report + "\n")
           PY
 
       - name: Build signed release APK and AAB
