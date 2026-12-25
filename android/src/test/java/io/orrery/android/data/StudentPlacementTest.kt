@@ -2,6 +2,8 @@ package io.orrery.android.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class StudentPlacementTest {
@@ -20,6 +22,14 @@ class StudentPlacementTest {
         assertThrows(IllegalArgumentException::class.java) {
             LibraryValidation.requiredStudentPlacement("A".repeat(41), "Section")
         }
+    }
+
+    @Test
+    fun acceptsCrimsonAndLegacyAccentsForBackupRestore() {
+        assertTrue(LibraryValidation.isSupportedAccent("crimson"))
+        assertTrue(LibraryValidation.isSupportedAccent("teal"))
+        assertTrue(LibraryValidation.isSupportedAccent("amber"))
+        assertFalse(LibraryValidation.isSupportedAccent("neon"))
     }
 
     @Test
