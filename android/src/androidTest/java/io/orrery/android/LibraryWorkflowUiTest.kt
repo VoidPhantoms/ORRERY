@@ -8,6 +8,8 @@ import io.orrery.android.data.OrreryDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -57,6 +59,39 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Emulator Student").assertExists()
         compose.onNodeWithText("Class 8 · Section B").assertExists()
 
+        // Exercise the real Room query for a live, active overdue fine.
+        val database = OrreryDatabase.get(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        )
+        val issuedRow = runBlocking {
+            withContext(Dispatchers.IO) {
+                database.dao().loans("All", "Emulator Student", LocalDate.now().toString())
+                    .first().single()
+            }
+        }
+        runBlocking {
+            withContext(Dispatchers.IO) {
+                val entity = database.dao().loan(issuedRow.id)
+                    ?: error("The issued test loan was not saved")
+                database.dao().updateLoan(
+                    entity.copy(dueOn = LocalDate.now().minusDays(3).toString())
+                )
+            }
+        }
+        waitForText("Fine ₹15.00")
+        val accruedLoan = runBlocking {
+            withContext(Dispatchers.IO) {
+                database.dao().loans("Overdue", "Emulator Student", LocalDate.now().toString())
+                    .first().single()
+            }
+        }
+        assertEquals("Three overdue days at ₹5/day should accrue ₹15", 1_500L, accruedLoan.outstandingFinePaise)
+        assertEquals(
+            "The dashboard balance must include active overdue fines",
+            1_500L,
+            runBlocking { withContext(Dispatchers.IO) { database.dao().outstandingFinePaise(LocalDate.now().toString()) } }
+        )
+
         // Change the student's current placement after issue.
         tapTab("Students")
         compose.onNodeWithText("Emulator Student").performClick()
@@ -74,23 +109,20 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Emulator Student").assertExists()
         compose.onNodeWithText("Class 8 · Section B").assertExists()
 
-        // Settings must persist to the real Room database, not merely change a selected chip.
+        // Verify the previously broken Crimson preset persists to the real Room database.
         openSystemSettings()
-        compose.onNodeWithText("Teal").performClick()
+        compose.onNodeWithText("Crimson").performClick()
         compose.onNodeWithText("Save settings").performClick()
-        val database = OrreryDatabase.get(
-            InstrumentationRegistry.getInstrumentation().targetContext
-        )
         compose.waitUntil(timeoutMillis = 15_000) {
             runBlocking {
                 withContext(Dispatchers.IO) {
-                    database.dao().setting("accent") == "teal"
+                    database.dao().setting("accent") == "crimson"
                 }
             }
         }
         assertEquals(
-            "The accent should be persisted in Room",
-            "teal",
+            "Crimson must be persisted in Room",
+            "crimson",
             runBlocking { withContext(Dispatchers.IO) { database.dao().setting("accent") } }
         )
     }
