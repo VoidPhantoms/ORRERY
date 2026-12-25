@@ -241,7 +241,7 @@ jobs:
         run: bash .github/scripts/gradle-retry.sh :android:assembleDebug :android:bundleDebug
 
       - name: Publish installable Android debug builds
-        uses: actions/upload-artifact@ea8adb8b615ec21e075a8e4a0e6f164938a0d2c # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: orrery-android-debug-build
           path: |
