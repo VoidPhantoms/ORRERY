@@ -69,14 +69,25 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Class 8 · Section B").assertExists()
 
         // The supplied Crimson preset must persist through the settings repository.
-        compose.onNodeWithContentDescription("System settings").performClick()
+        openSystemSettings()
         compose.onNodeWithText("Crimson").performClick()
         compose.onNodeWithText("Save settings").performClick()
         waitForText("Settings saved")
     }
 
     private fun tapTab(label: String) {
-        compose.onAllNodesWithText(label).onLast().performClick()
+        compose.onNodeWithContentDescription(label).performClick()
+    }
+
+    private fun openSystemSettings() {
+        val settingsButton = compose.onAllNodesWithContentDescription("System settings")
+            .fetchSemanticsNodes()
+        if (settingsButton.isNotEmpty()) {
+            compose.onNodeWithContentDescription("System settings").performClick()
+        } else {
+            // On wide windows, System is a persistent rail destination rather than a top-bar action.
+            tapTab("System")
+        }
     }
 
     private fun waitForText(value: String) {

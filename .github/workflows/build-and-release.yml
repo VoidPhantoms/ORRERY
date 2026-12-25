@@ -216,7 +216,16 @@ jobs:
           disable-animations: true
           disable-spellchecker: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash .github/scripts/gradle-retry.sh :android:connectedDebugAndroidTest
+          script: |
+            echo "Running compact-window Android workflow"
+            bash .github/scripts/gradle-retry.sh :android:connectedDebugAndroidTest
+
+            echo "Running tablet-width Android workflow (1280 x 800 dp)"
+            adb shell wm size 1280x800
+            adb shell wm density 160
+            bash .github/scripts/gradle-retry.sh --rerun-tasks :android:connectedDebugAndroidTest
+            adb shell wm size reset
+            adb shell wm density reset
 
       - name: Upload Android instrumentation results
         if: always()
