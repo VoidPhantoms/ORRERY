@@ -84,7 +84,7 @@ public final class AppShell extends BorderPane {
     private String currentPage = "Observatory";
     private boolean sidebarCollapsed;
     private String appearance = "dark";
-    private String accent = "teal";
+    private String accent = "crimson";
     private String deferredSearch = "";
 
     public AppShell(Stage stage, LibraryService service, ExecutorService worker) {
@@ -94,16 +94,19 @@ public final class AppShell extends BorderPane {
         getStyleClass().add("orrery-root");
         setLeft(buildSidebar());
         setTop(buildTopbar());
-        content.setPadding(new Insets(22, 26, 22, 26));
+        content.setPadding(new Insets(24));
         setCenter(content);
         Label statusDot = new Label("●");
-        statusDot.setStyle("-fx-text-fill: #61bbb2;");
+        statusDot.setStyle("-fx-text-fill: #74D8BD;");
         statusText.getStyleClass().add("status-ok");
         HBox status = new HBox(8, statusDot, statusText, spacer(),
                 new Label("OFFLINE • LOCAL SQLITE"));
         status.getChildren().getLast().getStyleClass().add("subtle");
         status.setAlignment(Pos.CENTER_LEFT);
         status.getStyleClass().add("status-bar");
+        status.setMinHeight(32);
+        status.setPrefHeight(32);
+        status.setMaxHeight(32);
         setBottom(status);
     }
 
@@ -135,9 +138,9 @@ public final class AppShell extends BorderPane {
     private VBox buildSidebar() {
         sidebar.getStyleClass().add("sidebar");
         sidebar.setPadding(new Insets(20, 12, 14, 12));
-        sidebar.setPrefWidth(226);
+        sidebar.setPrefWidth(248);
         sidebar.setMinWidth(66);
-        sidebar.setMaxWidth(260);
+        sidebar.setMaxWidth(248);
         HBox brand = new HBox(11);
         brand.setAlignment(Pos.CENTER_LEFT);
         StackPane mark = new StackPane();
@@ -162,6 +165,8 @@ public final class AppShell extends BorderPane {
             button.setText(item);
             button.setMaxWidth(Double.MAX_VALUE);
             button.setAlignment(Pos.CENTER_LEFT);
+            button.setUserData(item);
+            button.setAccessibleText(item);
             button.getStyleClass().add("nav-button");
             button.setOnAction(event -> showPage(item));
             navigation.getChildren().add(button);
@@ -182,7 +187,10 @@ public final class AppShell extends BorderPane {
     private Node buildTopbar() {
         HBox topbar = new HBox(16);
         topbar.setAlignment(Pos.CENTER_LEFT);
-        topbar.setPadding(new Insets(15, 26, 15, 26));
+        topbar.setPadding(new Insets(8, 24, 8, 24));
+        topbar.setMinHeight(64);
+        topbar.setPrefHeight(64);
+        topbar.setMaxHeight(64);
         topbar.getStyleClass().add("topbar");
         VBox titleBox = new VBox(3);
         pageTitle.getStyleClass().add("page-title");
@@ -201,9 +209,9 @@ public final class AppShell extends BorderPane {
         pageTitle.setText(page);
         for (Node node : navigation.getChildren()) {
             if (node instanceof Button button) {
-                button.setStyle("");
-                if (button.getText().equals(page)) {
-                    button.setStyle("-fx-background-color: #1a2c30; -fx-text-fill: #87dbd4; -fx-border-color: #4aafb0; -fx-border-width: 0 0 0 2;");
+                button.getStyleClass().remove("nav-active");
+                if (page.equals(button.getUserData())) {
+                    button.getStyleClass().add("nav-active");
                 }
             }
         }
@@ -822,7 +830,7 @@ public final class AppShell extends BorderPane {
         TextField renewals = input("1", "Renewals per loan");
         ComboBox<String> theme = new ComboBox<>(FXCollections.observableArrayList("dark", "light"));
         theme.setMaxWidth(Double.MAX_VALUE);
-        ComboBox<String> accentChoice = new ComboBox<>(FXCollections.observableArrayList("teal", "cyan", "amber", "rose"));
+        ComboBox<String> accentChoice = new ComboBox<>(FXCollections.observableArrayList("crimson", "teal", "cyan", "amber", "rose"));
         accentChoice.setMaxWidth(Double.MAX_VALUE);
         Button save = primaryButton("Save settings");
         form.addRow(0, label("BORROWING PERIOD", "muted"), loanDays);
@@ -836,7 +844,7 @@ public final class AppShell extends BorderPane {
                 int days = Integer.parseInt(loanDays.getText().trim());
                 int renewalLimit = Integer.parseInt(renewals.getText().trim());
                 String chosenTheme = theme.getValue() == null ? "dark" : theme.getValue();
-                String chosenAccent = accentChoice.getValue() == null ? "teal" : accentChoice.getValue();
+                String chosenAccent = accentChoice.getValue() == null ? "crimson" : accentChoice.getValue();
                 runTask(() -> {
                     service.saveSettings(days, fine.getText(), renewalLimit, chosenTheme, chosenAccent);
                     return new String[]{chosenTheme, chosenAccent};
@@ -856,7 +864,7 @@ public final class AppShell extends BorderPane {
                     Long.parseLong(values.getOrDefault("fine_per_day_paise", "500")) / 100.0));
             renewals.setText(values.getOrDefault("max_renewals", "1"));
             appearance = values.getOrDefault("theme", "dark");
-            accent = values.getOrDefault("accent", "teal");
+            accent = values.getOrDefault("accent", "crimson");
             theme.getSelectionModel().select(appearance);
             accentChoice.getSelectionModel().select(accent);
             applyTheme();
@@ -1004,7 +1012,7 @@ public final class AppShell extends BorderPane {
 
     private void collapseSidebar() {
         sidebarCollapsed = !sidebarCollapsed;
-        sidebar.setPrefWidth(sidebarCollapsed ? 66 : 226);
+        sidebar.setPrefWidth(sidebarCollapsed ? 66 : 248);
         VBox brand = (VBox) sidebar.getChildren().getFirst();
         Node brandText = brand.getChildren().get(1);
         brandText.setVisible(!sidebarCollapsed);
@@ -1026,9 +1034,9 @@ public final class AppShell extends BorderPane {
     }
 
     private void applyTheme() {
-        getStyleClass().removeAll("light-theme", "accent-teal", "accent-cyan", "accent-amber", "accent-rose");
+        getStyleClass().removeAll("light-theme", "accent-crimson", "accent-teal", "accent-cyan", "accent-amber", "accent-rose");
         if ("light".equals(appearance)) getStyleClass().add("light-theme");
-        if (!List.of("teal", "cyan", "amber", "rose").contains(accent)) accent = "teal";
+        if (!List.of("crimson", "teal", "cyan", "amber", "rose").contains(accent)) accent = "crimson";
         getStyleClass().add("accent-" + accent);
     }
 
@@ -1242,7 +1250,7 @@ public final class AppShell extends BorderPane {
             setHeight(20);
             setMouseTransparent(true);
             GraphicsContext g = getGraphicsContext2D();
-            g.setStroke(javafx.scene.paint.Color.web("#9fb3b4"));
+            g.setStroke(javafx.scene.paint.Color.web("#ADAAAD"));
             g.setLineWidth(1.35);
             switch (item) {
                 case "Observatory" -> {
