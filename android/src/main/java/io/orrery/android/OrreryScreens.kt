@@ -195,7 +195,7 @@ fun BooksScreen(vm: OrreryViewModel) {
     val books by vm.books.collectAsState()
     val query by vm.bookSearchQuery.collectAsState()
     val includeArchived by vm.includeArchivedBooks.collectAsState()
-    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Catalogue", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Book register · search titles, availability and shelf location", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,7 +304,7 @@ fun MembersScreen(vm: OrreryViewModel) {
     val members by vm.members.collectAsState()
     val query by vm.memberSearchQuery.collectAsState()
     val includeInactive by vm.includeInactiveMembers.collectAsState()
-    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     Column(Modifier.fillMaxSize().padding(if (wide) 20.dp else 16.dp)) {
         Text("Students", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Student register · class and section are required before borrowing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -420,7 +420,7 @@ fun LoansScreen(vm: OrreryViewModel) {
     var fineTarget by remember { mutableStateOf<LoanRow?>(null) }
     val loans by vm.loans.collectAsState()
     val query by vm.loanSearchQuery.collectAsState()
-    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     val today = remember { LocalDate.now().toString() }
     val active = loans.filter { it.returnedOn == null }
     val overdue = active.filter { runCatching { LocalDate.parse(it.dueOn).isBefore(LocalDate.parse(today)) }.getOrDefault(false) }
@@ -639,7 +639,7 @@ fun ReportsScreen(vm: OrreryViewModel) {
     val scope = rememberCoroutineScope()
     val loans by vm.reportLoans.collectAsState()
     val books by vm.reportBooks.collectAsState()
-    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     var reportType by remember { mutableStateOf("Inventory") }
 
     fun shareCsv(name: String, rows: List<List<String>>) {
