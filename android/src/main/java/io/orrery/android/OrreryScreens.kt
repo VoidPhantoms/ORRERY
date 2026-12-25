@@ -327,6 +327,7 @@ private fun MemberDialog(existing: MemberRow?, onClose: (Member?) -> Unit) {
 @Composable
 fun LoansScreen(vm: OrreryViewModel) {
     var issueDialog by remember { mutableStateOf(false) }
+    var fineTarget by remember { mutableStateOf<LoanRow?>(null) }
     val loans by vm.loans.collectAsState()
     val query by vm.loanSearchQuery.collectAsState()
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -346,10 +347,18 @@ fun LoansScreen(vm: OrreryViewModel) {
                         val shownFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
                         if (shownFine > 0) {
                             Text(
-                                "Fine ${String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0)}",
+                                "${if (loan.returnedOn == null) "Accrued fine" else "Fine"} · ${String.format(java.util.Locale.ROOT, "₹%.2f", shownFine / 100.0)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isOverdue) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
                             )
+                        }
+                        if (loan.returnedOn != null && loan.outstandingFinePaise > 0) {
+                            Text(
+                                "Outstanding · ${String.format(java.util.Locale.ROOT, "₹%.2f", loan.outstandingFinePaise / 100.0)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            TextButton(onClick = { fineTarget = loan }) { Text("Settle fine") }
                         }
                         Text(
                             when { loan.returnedOn != null -> "RETURNED"; isOverdue -> "OVERDUE"; else -> "ON LOAN" },
@@ -368,6 +377,61 @@ fun LoansScreen(vm: OrreryViewModel) {
     if (issueDialog) {
         IssueDialog(vm, onClose = { issueDialog = false })
     }
+    fineTarget?.let { loan ->
+        FinePaymentDialog(
+            loan = loan,
+            onDismiss = { fineTarget = null },
+            onRecord = { amount, note ->
+                vm.payFine(loan.id, amount, note)
+                fineTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun FinePaymentDialog(
+    loan: LoanRow,
+    onDismiss: () -> Unit,
+    onRecord: (amount: String, note: String) -> Unit
+) {
+    var amount by remember(loan.id) {
+        mutableStateOf(String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0))
+    }
+    var note by remember(loan.id) { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settle fine") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Outstanding balance · ${String.format(java.util.Locale.ROOT, "₹%.2f", loan.outstandingFinePaise / 100.0)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(10) },
+                    label = { Text("Payment amount (INR)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(160) },
+                    label = { Text("Note (optional)") },
+                    minLines = 2,
+                    maxLines = 3
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onRecord(amount, note) }) { Text("Record payment") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
@@ -451,14 +515,17 @@ fun ReportsScreen(vm: OrreryViewModel) {
         Button(onClick = {
             val rows = buildList {
                 add(listOf("Loan ID", "Title", "Student", "Class", "Section", "Fine (INR)", "Paid (INR)", "Outstanding (INR)"))
-                loans.filter { it.finePaise > 0 }.forEach { loan ->
-                    val paid = (loan.finePaise - loan.outstandingFinePaise).coerceAtLeast(0)
-                    add(listOf(
-                        loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
-                        String.format(java.util.Locale.ROOT, "%.2f", loan.finePaise / 100.0),
-                        String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
-                        String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0)
-                    ))
+                loans.forEach { loan ->
+                    val assessedFine = if (loan.returnedOn == null) loan.outstandingFinePaise else loan.finePaise
+                    if (assessedFine > 0) {
+                        val paid = (assessedFine - loan.outstandingFinePaise).coerceAtLeast(0)
+                        add(listOf(
+                            loan.id.toString(), loan.bookTitle, loan.memberName, loan.className, loan.section,
+                            String.format(java.util.Locale.ROOT, "%.2f", assessedFine / 100.0),
+                            String.format(java.util.Locale.ROOT, "%.2f", paid / 100.0),
+                            String.format(java.util.Locale.ROOT, "%.2f", loan.outstandingFinePaise / 100.0)
+                        ))
+                    }
                 }
             }
             shareCsv("orrery-fines.csv", rows)

@@ -96,7 +96,7 @@ class OrreryViewModel(private val repository: LibraryRepository) : ViewModel() {
         runCatching {
             val paise = (rupees.toBigDecimalOrNull()?.multiply(java.math.BigDecimal("100"))?.setScale(0)?.longValueExact()
                 ?: throw IllegalArgumentException("Enter a valid payment"))
-            repository.payFine(id, paise, note); message.value = "Payment recorded"
+            repository.payFine(id, paise, note); message.value = "Payment recorded"; refreshDashboard()
         }.onFailure { message.value = it.message ?: "Unable to record payment" }
     }
     fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch {

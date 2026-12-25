@@ -109,6 +109,27 @@ class LibraryWorkflowUiTest {
         compose.onNodeWithText("Emulator Student").assertExists()
         compose.onNodeWithText("Class 8 · Section B").assertExists()
 
+        // Fine settlement is available only after return; partial payments reduce the balance.
+        compose.onNodeWithText("Return").performClick()
+        waitForText("RETURNED")
+        compose.onNodeWithText("Settle fine").performClick()
+        compose.onNodeWithText("Payment amount (INR)").performTextClearance()
+        compose.onNodeWithText("Payment amount (INR)").performTextInput("5.00")
+        compose.onNodeWithText("Note (optional)").performTextInput("Partial payment")
+        compose.onNodeWithText("Record payment").performClick()
+        waitForText("Payment recorded")
+        val afterPayment = runBlocking {
+            withContext(Dispatchers.IO) {
+                database.dao().loans("All", "Emulator Student", LocalDate.now().toString())
+                    .first().single()
+            }
+        }
+        assertEquals("A ₹5 payment should be recorded", 500L, runBlocking {
+            withContext(Dispatchers.IO) { database.dao().paidFine(issuedRow.id) }
+        })
+        assertEquals("The remaining balance should be ₹10", 1_000L, afterPayment.outstandingFinePaise)
+        assertEquals("The original assessed fine stays ₹15", 1_500L, afterPayment.finePaise)
+
         // Verify the previously broken Crimson preset persists to the real Room database.
         openSystemSettings()
         compose.onNodeWithText("Crimson").performClick()
