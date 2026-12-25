@@ -225,7 +225,7 @@ class BackupManager(private val context: Context, private val database: OrreryDa
             }
         }
         envelope.settings["theme"]?.let { require(it in setOf("dark", "light", "system")) { "Invalid theme in backup" } }
-        envelope.settings["accent"]?.let { require(it in setOf("crimson", "teal", "cyan", "amber", "rose")) { "Invalid accent in backup" } }
+        envelope.settings["accent"]?.let { require(LibraryValidation.isSupportedAccent(it)) { "Invalid accent in backup" } }
         envelope.settings["notifications_enabled"]?.let {
             require(it == "true" || it == "false") { "Invalid notification setting in backup" }
         }
