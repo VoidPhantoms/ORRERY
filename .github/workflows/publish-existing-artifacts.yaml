@@ -1,0 +1,231 @@
+name: Publish ORRERY release from existing artifacts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-existing-artifacts.yaml"
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "GitHub Actions run containing the four verified ORRERY artifacts"
+        required: true
+        type: string
+        default: "51787797220"
+      version:
+        description: "Release version (leave blank to read pom.xml at the build commit)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Promote verified platform artifacts
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '51787797220' }}
+      VERSION_OVERRIDE: ${{ inputs.version || '' }}
+    steps:
+      - name: Validate the source run and all four artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid source run ID."; exit 1; }
+
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN_ID" > "$RUNNER_TEMP/source-run.json"
+          SOURCE_SHA="$(jq -r '.head_sha // empty' "$RUNNER_TEMP/source-run.json")"
+          SOURCE_BRANCH="$(jq -r '.head_branch // empty' "$RUNNER_TEMP/source-run.json")"
+          [[ "$SOURCE_BRANCH" == "main" ]] || { echo "::error::Source run must come from main; got '$SOURCE_BRANCH'."; exit 1; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Source run has no valid commit SHA."; exit 1; }
+
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/source-artifacts.json"
+          python3 - "$RUNNER_TEMP/source-artifacts.json" "$SOURCE_SHA" <<'PY'
+          import json, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text())
+          source_sha = sys.argv[2]
+          required = {"native-linux", "native-windows", "native-macos", "orrery-android-debug-build"}
+          found = {}
+          for artifact in data.get("artifacts", []):
+              if artifact.get("name") in required:
+                  found[artifact["name"]] = artifact
+          missing = sorted(required - found.keys())
+          if missing:
+              raise SystemExit("Missing required artifacts: " + ", ".join(missing))
+          for name, artifact in found.items():
+              if artifact.get("expired"):
+                  raise SystemExit(f"Artifact has expired: {name}")
+              run = artifact.get("workflow_run") or {}
+              if run.get("head_sha") != source_sha:
+                  raise SystemExit(f"Artifact {name} is not from the source run commit.")
+              print(f"Verified artifact metadata: {name} ({artifact.get('size_in_bytes', 0):,} bytes)")
+          PY
+
+          echo "SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_ENV"
+          echo "Source workflow run: $SOURCE_RUN_ID"
+          echo "Source commit: $SOURCE_SHA"
+          echo "Note: the source run may have a failed later CI step; publication is gated on all four requested artifact uploads being present and unexpired."
+
+      - name: Download Linux DEB from the selected run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-linux
+          path: release-input/linux
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
+
+      - name: Download Windows MSI from the selected run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-windows
+          path: release-input/windows
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
+
+      - name: Download macOS DMG from the selected run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: native-macos
+          path: release-input/macos
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
+
+      - name: Download Android APK from the selected run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: orrery-android-debug-build
+          path: release-input/android
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
+
+      - name: Prepare stable download filenames and verify package contents
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -n "$VERSION_OVERRIDE" ]]; then
+            VERSION="$VERSION_OVERRIDE"
+          else
+            gh api "repos/$GH_REPO/contents/pom.xml?ref=$SOURCE_SHA" --jq '.content' \
+              | base64 --decode > "$RUNNER_TEMP/source-pom.xml"
+            VERSION="$(python3 - "$RUNNER_TEMP/source-pom.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          print(root.findtext("m:version", namespaces=ns) or "")
+          PY
+          )"
+          fi
+
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || {
+            echo "::error::Invalid release version: $VERSION"
+            exit 1
+          }
+
+          mkdir -p release-assets
+          python3 - "$VERSION" <<'PY'
+          import shutil, sys, zipfile
+          from pathlib import Path
+
+          version = sys.argv[1]
+          specs = [
+              (Path("release-input/linux"), ".deb", f"ORRERY-Linux.deb"),
+              (Path("release-input/windows"), ".msi", f"ORRERY-Windows.msi"),
+              (Path("release-input/macos"), ".dmg", f"ORRERY-macOS.dmg"),
+              (Path("release-input/android"), ".apk", f"ORRERY-Android-debug.apk"),
+          ]
+          out = Path("release-assets")
+          for folder, extension, filename in specs:
+              matches = sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() == extension)
+              if len(matches) != 1:
+                  raise SystemExit(f"{folder}: expected exactly one {extension} file, found {len(matches)}")
+              source = matches[0]
+              if source.stat().st_size < 1024:
+                  raise SystemExit(f"Package is unexpectedly small: {source}")
+              if extension == ".apk":
+                  if not zipfile.is_zipfile(source):
+                      raise SystemExit(f"Android APK is not a valid ZIP container: {source}")
+                  with zipfile.ZipFile(source) as apk:
+                      if apk.testzip() is not None or "AndroidManifest.xml" not in apk.namelist():
+                          raise SystemExit(f"Android APK failed archive/manifest validation: {source}")
+              destination = out / filename
+              shutil.copy2(source, destination)
+              print(f"Prepared {destination.name}: {destination.stat().st_size:,} bytes")
+          PY
+
+          (cd release-assets && sha256sum ORRERY-* > SHA256SUMS.txt)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish public GitHub Release
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.prepare.outputs.version }}
+          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          # ORRERY v$RELEASE_VERSION
+
+          Public platform downloads for ORRERY. Download directly from the VoidPhantoms portfolio without signing in to GitHub.
+
+          | Platform | Package |
+          |---|---|
+          | Windows | MSI installer |
+          | Linux | DEB package |
+          | macOS | DMG installer |
+          | Android | Installable debug APK |
+
+          Android is published as the tested debug APK from the selected CI run. The signed Android release APK/AAB can be added separately when release-signing is configured.
+
+          **Build provenance**
+          - Source commit: $SOURCE_SHA
+          - Source Actions run: $SOURCE_RUN_ID
+          - Version: $RELEASE_VERSION
+          - SHA-256 checksums: `SHA256SUMS.txt`
+          EOF
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+            gh release edit "$RELEASE_TAG" --title "ORRERY v$RELEASE_VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --latest
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --title "ORRERY v$RELEASE_VERSION" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "$SOURCE_SHA" \
+              --latest
+          fi
+
+          gh release view "$RELEASE_TAG" --json url,tagName,assets,publishedAt > "$RUNNER_TEMP/published-release.json"
+          python3 - "$RUNNER_TEMP/published-release.json" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          from pathlib import Path
+          release = json.loads(Path(sys.argv[1]).read_text())
+          required = {"ORRERY-Linux.deb", "ORRERY-Windows.msi", "ORRERY-macOS.dmg", "ORRERY-Android-debug.apk", "SHA256SUMS.txt"}
+          actual = {asset["name"] for asset in release.get("assets", [])}
+          missing = sorted(required - actual)
+          if missing:
+              raise SystemExit("Published release is missing assets: " + ", ".join(missing))
+          lines = [
+              f"## ORRERY {release.get('tagName')} published",
+              "",
+              f"Public release: {release.get('url')}",
+              "",
+              "All four platform assets and SHA-256 checksums are present."
+          ]
+          with open(sys.argv[2], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
