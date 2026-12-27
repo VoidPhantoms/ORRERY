@@ -194,7 +194,7 @@ jobs:
           - Source commit: $SOURCE_SHA
           - Source Actions run: $SOURCE_RUN_ID
           - Version: $RELEASE_VERSION
-          - SHA-256 checksums: `SHA256SUMS.txt`
+          - SHA-256 checksums are included in the SHA256SUMS.txt asset.
           EOF
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
